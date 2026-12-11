@@ -33,7 +33,7 @@ def configure(env):
     selected = preferred if preferred in roots else roots[0] if roots else None
     compose = '''services:
   strata:
-    image: ghcr.io/bocheng8/strata-fnos:0.2.29-fnos.1
+    image: ghcr.io/bocheng8/strata-fnos:0.2.29
     container_name: stratanas-desktop
     network_mode: host
     stop_grace_period: 60s
@@ -54,13 +54,14 @@ def configure(env):
 '''
     for path in roots:
         target = '/authorized/'+hashlib.sha256(path.encode()).hexdigest()[:12]
-        compose += '      - '+json.dumps(path+':'+target,ensure_ascii=False)+'\n'
+        compose += '      - '+json.dumps(path.replace('$','$$')+':'+target,ensure_ascii=False)+'\n'
     if selected:
-        compose += '      - '+json.dumps(selected+':/models',ensure_ascii=False)+'\n'
+        compose += '      - '+json.dumps(selected.replace('$','$$')+':/models',ensure_ascii=False)+'\n'
     if nvidia:
-        compose += '    gpus: all\n    runtime: nvidia\n'
+        compose += '    runtime: nvidia\n    deploy:\n      resources:\n        reservations:\n          devices:\n            - driver: nvidia\n              count: all\n              capabilities: [gpu]\n'
     if amd or dri:
-        compose += '    devices:\n      - /dev/dri:/dev/dri\n'
+        compose += '    devices:\n'
+        if dri: compose += '      - /dev/dri:/dev/dri\n'
         if amd: compose += '      - /dev/kfd:/dev/kfd\n'
     def quote(value):
         value = str(value)

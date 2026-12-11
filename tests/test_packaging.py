@@ -45,8 +45,11 @@ class PackagingTests(unittest.TestCase):
             self.assertIn('META-INF/signature.json',pack.getnames())
             manifest=pack.extractfile('manifest').read().decode()
             self.assertIn('maintainer',manifest)
-            self.assertIn('Bocheng',manifest)
-            self.assertIn('0.2.29-1',manifest)
+            fields=dict(line.split('=',1) for line in manifest.splitlines() if '=' in line)
+            fields={k.strip():v.strip() for k,v in fields.items()}
+            self.assertEqual(fields['maintainer'],'strata')
+            self.assertEqual(fields['distributor'],'伯承')
+            self.assertEqual(fields['version'],'0.2.29')
             with tarfile.open(fileobj=io.BytesIO(pack.extractfile('app.tgz').read())) as app:
                 names=app.getnames()
                 self.assertFalse(any('.private' in x or x.endswith('.key') for x in names))

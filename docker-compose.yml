@@ -1,6 +1,6 @@
 services:
   strata:
-    image: ghcr.io/bocheng8/strata-fnos:0.2.29-fnos.1
+    image: ghcr.io/bocheng8/strata-fnos:0.2.29
     build: .
     container_name: strata-fnos
     network_mode: host

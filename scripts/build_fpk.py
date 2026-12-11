@@ -12,14 +12,14 @@ def prepare():
     for path in ('cmd','config','wizard','app/docker','app/ui/images'):
         (pack/path).mkdir(parents=True, exist_ok=True)
     manifest = '''appname = stratanas
-version = 0.2.29-1
+version = 0.2.29
 display_name = Strata
-desc = <p>Strata 桌面版的飞牛 NAS 适配。运行上游官方 Linux 桌面程序，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
-changelog = <p>基于官方 Strata 0.2.29，增加飞牛 iframe 桌面入口、授权模型目录、持久化设置、原版 API 和自动显卡设备映射。</p>
+desc = <p>Strata 桌面版的飞牛 NAS 适配。运行上游官方 Linux 桌面程序，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文轮播教程，设置中可重新查看教程及赞赏支持。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
+changelog = <p>基于官方 Strata 0.2.29，增加飞牛 iframe 桌面入口、授权模型目录、原版 API、自动显卡设备映射、截图轮播教程和设置赞赏页。</p>
 platform = x86
 source = thirdparty
-maintainer = Bocheng
-distributor = Bocheng
+maintainer = strata
+distributor = 伯承
 desktop_uidir = ui
 desktop_applaunchname = stratanas.main
 install_dep_apps = docker,python312
@@ -73,11 +73,11 @@ esac
     shutil.copy2(ROOT/'scripts/configure_nas.py',pack/'app/configure_nas.py')
     shutil.copy2(ROOT/'LICENSE.upstream',pack/'app/LICENSE.upstream')
     # The installer callback writes the device-specific compose file before start.
-    (pack/'app/docker/docker-compose.yaml').write_text('services:\n  strata:\n    image: ghcr.io/bocheng8/strata-fnos:0.2.29-fnos.1\n    container_name: stratanas-desktop\n    network_mode: host\n    environment:\n      STRATA_SHARE_PORT: \"${wizard_api_port:-8787}\"\n      STRATA_UI_PORT: \"0\"\n      STRATA_REQUIRE_AUTHORIZATION: \"1\"\n      STRATA_MODEL_AUTHORIZED: \"0\"\n    volumes:\n      - \"${TRIM_DATA_SHARE_PATHS}:/data\"\n      - \"${TRIM_APPDEST}:/gateway\"\n',encoding='utf-8')
+    (pack/'app/docker/docker-compose.yaml').write_text('services:\n  strata:\n    image: ghcr.io/bocheng8/strata-fnos:0.2.29\n    container_name: stratanas-desktop\n    network_mode: host\n    environment:\n      STRATA_SHARE_PORT: \"${wizard_api_port:-8787}\"\n      STRATA_UI_PORT: \"0\"\n      STRATA_REQUIRE_AUTHORIZATION: \"1\"\n      STRATA_MODEL_AUTHORIZED: \"0\"\n    volumes:\n      - \"${TRIM_DATA_SHARE_PATHS}:/data\"\n      - \"${TRIM_APPDEST}:/gateway\"\n',encoding='utf-8')
     icon = ROOT/'assets/strata.png'
     if not icon.exists(): raise FileNotFoundError('Official Strata icon missing; restore assets/strata.png before packaging')
     for target in ('ICON.PNG','ICON_256.PNG','app/ui/images/icon_64.png','app/ui/images/icon_256.png'):
-        shutil.copy2(icon,pack/target)
+        shutil.copy2(ROOT/'assets'/('strata-64.png' if target in ('ICON.PNG','app/ui/images/icon_64.png') else 'strata-256.png'),pack/target)
     return pack
 
 if __name__ == '__main__':

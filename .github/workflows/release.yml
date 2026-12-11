@@ -43,6 +43,14 @@ jobs:
           docker cp tests/authorization_smoke.py strata-unauthorized:/tmp/check.py
           docker exec strata-unauthorized python3 /tmp/check.py
           docker rm -f strata-unauthorized
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify native settings and tutorial interactions
+        run: |
+          npm install --prefix .ci-tools --no-audit --no-fund playwright@1.63.0
+          .ci-tools/node_modules/.bin/playwright install --with-deps chromium
+          node tests/nas_ui_smoke.cjs
       - name: Verify Intel dependency download and installation
         run: |
           docker cp tests/intel_dependencies_smoke.py strata-test:/tmp/intel-check.py
@@ -75,5 +83,5 @@ jobs:
           push: true
           tags: |
             ghcr.io/bocheng8/strata-fnos:latest
-            ghcr.io/bocheng8/strata-fnos:0.2.29-fnos.1
+            ghcr.io/bocheng8/strata-fnos:0.2.29
           cache-from: type=gha

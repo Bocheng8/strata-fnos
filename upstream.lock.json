@@ -1,1 +1,18 @@
-{"application":"Strata","version":"0.2.29","upstream":"https://github.com/Niko1221/Strata","release":"v0.2.29","desktop":{"url":"https://github.com/Niko1221/Strata/releases/download/v0.2.29/Strata-0.2.29-linux-x86_64.AppImage","sha256":"300b7f3008de8647ceecf46f265fe26804826bd53e0880660ad7e46c0ef66ddb","architecture":"linux/amd64"}}
+{
+  "application": "Strata",
+  "version": "0.2.29",
+  "upstream": "https://github.com/Niko1221/Strata",
+  "release": "v0.2.29",
+  "desktop": {
+    "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.29/Strata-0.2.29-linux-x86_64.AppImage",
+    "sha256": "300b7f3008de8647ceecf46f265fe26804826bd53e0880660ad7e46c0ef66ddb",
+    "architecture": "linux/amd64"
+  },
+  "frontend": {
+    "commit": "3f72fa282604d2405e00a73c928c5076bc0c0df0",
+    "archive": "vendor/strata-host-0.2.29.tar.gz",
+    "sha256": "901783445bbfa0bf794436ac8c1a0b920975c1b3fd0065b14ac3c86d3d28a9f6",
+    "scope": "app/host",
+    "patch": "scripts/prepare_ui.py"
+  }
+}

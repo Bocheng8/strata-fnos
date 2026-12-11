@@ -14,3 +14,5 @@ pack/app/docker/.env
 
 __pycache__/
 *.pyc
+.ci-tools/
+evidence/

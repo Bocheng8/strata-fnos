@@ -14,4 +14,5 @@ if [ "$wanted" != "$installed" ] || [ ! -x /data/runtime/squashfs-root/AppRun ];
 fi
 export APPIMAGE=/data/app/Strata.AppImage
 export APPDIR=/data/runtime/squashfs-root
+python3 /opt/fnos/install_ui.py "$APPDIR"
 exec "$APPDIR/AppRun"

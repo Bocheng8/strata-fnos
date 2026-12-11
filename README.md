@@ -2,11 +2,11 @@
 
 将官方 Strata Linux 桌面程序运行在飞牛 NAS，在 NAS 浏览器桌面的 iframe 小窗口中操作原版界面，并提供带 API Key 的模型接口。
 
-适配作者：Bocheng。此项目为第三方 NAS 适配，与上游 Strata 项目无隶属关系。上游地址：[Niko1221/Strata](https://github.com/Niko1221/Strata)。
+开发者：strata。飞牛适配与发布：伯承。此项目为第三方 NAS 适配，与上游 Strata 项目无隶属关系。上游地址：[Niko1221/Strata](https://github.com/Niko1221/Strata)。
 
 ## 实现和版本
 
-基于官方 Strata **0.2.29 Linux x86_64 AppImage**。Docker 构建时下载官方文件，使用 `upstream.lock.json` 中的 SHA-256 校验。保留官方桌面程序、Node host、Control、推理引擎安装机制及 API；桌面会话由 Xvfb、x11vnc、noVNC 承载。
+基于官方 Strata **0.2.29 Linux x86_64 AppImage**。Docker 构建时下载官方文件，使用 `upstream.lock.json` 中的 SHA-256 校验。保留官方桌面程序、Node host、Control、推理引擎安装机制及 API；使用同版本源码重新构建前端，仅在设置中添加使用教程和赞赏支持页面；桌面会话由 Xvfb、x11vnc、noVNC 承载。
 
 聊天、模型管理、设置、Serving 和文件选择都在原版桌面程序中运行。文件选择器看到的模型库是用户授权目录对应的 `/models` 和 `/authorized/`，工作区为 `/data/workspace`。NVIDIA 的 CUDA 运行库、AMD 的 HIP 运行库、Intel 的 oneAPI 运行库随上游选定的引擎下载。自动识别覆盖上游支持的 Linux 显卡，不声称支持上游尚不支持的每一张卡。
 
@@ -23,6 +23,8 @@
 `stratanas-data` 共享目录保存工作区、聊天、设置及下载的引擎；模型保存在用户授权的独立目录，不随应用卸载删除。应用不递归修改授权目录的所有者和权限，不自动移动或删除已有模型。首次拉取容器和展开桌面程序需要额外磁盘空间，下载大模型前请按上游要求检查内存、显存和磁盘。
 
 飞牛桌面通过 `/app/stratanas/` 统一网关访问，使用系统 NAS 登录；不开放独立的桌面网页端口。容器主要进程以非 root 用户运行。
+
+首次打开提供带真实截图的轮播使用教程，可逐步查看、跳过或关闭；在“设置 → 使用教程”中随时重新查看。赞赏位于“设置 → 赞赏支持”，完全自愿。教程图片和二维码随镜像离线提供。
 
 ## NAS API
 
@@ -62,3 +64,7 @@ python scripts/build_fpk.py --fnpack PATH_TO_FNPACK
 签名需要在本机传入 `--key` 与 `--cert`，私钥不得提交仓库。GitHub Actions 验证真实官方桌面程序的 host 启动、网关页面、VNC websocket 握手、API Key 拒绝/接受与重启持久化，并保存桌面截图和日志。GPU 推理性能、真实 NAS 安装和全部桌面功能需要对应设备实测，不用无 GPU CI 的结果替代。
 
 Strata 使用 MIT 许可证，保留于 `LICENSE.upstream`。模型和第三方组件遵循各自许可证。
+
+## 同版本前端源码
+
+`vendor/strata-host-0.2.29.tar.gz` 来自上游 v0.2.29，提交 `3f72fa282604d2405e00a73c928c5076bc0c0df0` 的 `app/host`，保留 MIT 许可。`upstream.lock.json` 记录归档校验值，`scripts/prepare_ui.py` 仅向设置页增加本发行的教程和赞赏页面。应用版本号与原版一致为 **0.2.29**。

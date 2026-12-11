@@ -3,3 +3,6 @@
 !docker/**
 !viewer/**
 !LICENSE.upstream
+!ui/**
+!vendor/**
+!scripts/prepare_ui.py
