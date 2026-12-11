@@ -17,6 +17,13 @@ mkdir -p /data/{home,state,models,workspace,app,runtime} /gateway
 mkdir -p /tmp/.X11-unix
 chmod 1777 /tmp/.X11-unix
 for folder in /data /data/home /data/state /data/models /data/workspace /data/app /data/runtime /gateway; do chown "$PUID:$PGID" "$folder"; done
+# Docker creates a missing bind source as root. Initialize only an empty, root-owned
+# standalone library; fnOS-authorized folders and all existing files stay untouched.
+if [ "${STRATA_REQUIRE_AUTHORIZATION:-0}" != 1 ] && [ "${STRATA_MODEL_LIBRARY:-}" = /models ] \
+   && [ -d /models ] && [ ! -L /models ] && [ "$(stat -c '%u' /models)" = 0 ] \
+   && [ -z "$(find /models -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+  chown "$PUID:$PGID" /models || echo 'Model library could not be initialized; its existing permissions are retained.' >&2
+fi
 gosu "$PUID:$PGID" python3 /opt/fnos/bootstrap.py &
 loading_pid=$!
 trap 'kill "$loading_pid" 2>/dev/null || true' EXIT

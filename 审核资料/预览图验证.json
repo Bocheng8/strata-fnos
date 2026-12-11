@@ -1,0 +1,40 @@
+{
+  "source": "https://github.com/Bocheng8/strata-fnos/actions/runs/48799715133",
+  "screenshots": [
+    {
+      "file": "01-聊天首页.jpg",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 77983,
+      "sha256": "460634fb5d242665af1404fbfb3ace90b3ea84df0e2b5eb9c4b5718c901b0666"
+    },
+    {
+      "file": "02-模型管理.jpg",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 142686,
+      "sha256": "4ab24ccaaf8e2b28c2402b69e2dd1bd2ebda50c313571359e8f8c98a7f01eb8f"
+    },
+    {
+      "file": "03-NAS接口.jpg",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 101227,
+      "sha256": "34a747b9adbc90e85d3e3699434888efb12b42b4e043a5ed170434cf63936879"
+    },
+    {
+      "file": "04-运行监控.jpg",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 82666,
+      "sha256": "bc6920c3bd82bc99d9604f250c3abd564fc64277ebc5e9bb69fdf3d6d4b054fa"
+    },
+    {
+      "file": "05-使用教程.jpg",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 81460,
+      "sha256": "9f6927e0aab5f7ac050ff4ec31ad074779f2bd8081b0bc343d001ff6df02d1a1"
+    }
+  ]
+}

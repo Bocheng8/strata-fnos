@@ -72,6 +72,10 @@ model_marker=models_root/'.fnos-validation'
 if model_marker.exists(): assert model_marker.read_text()=='authorized'
 else: model_marker.write_text('authorized')
 assert Path('/models/.fnos-validation').read_text()=='authorized'
+request=Request(f'http://127.0.0.1:{port}/api/setup',headers={'x-strata-token':token})
+with http.open(request,timeout=10) as response: setup=json.load(response)
+assert Path(setup['app']['modelsDir']).resolve()==Path('/models').resolve(), 'Actual Strata model library is outside the authorized mount'
+assert setup['app']['version']=='0.2.29',setup['app']['version']
 try:
     http.open(f'http://127.0.0.1:{api}/v1/models',timeout=5)
     raise AssertionError('Missing API key was accepted')

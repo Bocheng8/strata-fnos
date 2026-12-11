@@ -33,13 +33,15 @@ RUN chmod 755 /opt/fnos/*.sh \
     && ln -s /usr/share/novnc/core /viewer/core \
     && ln -s /usr/share/novnc/vendor /viewer/vendor
 ENV DISPLAY=:99 HOME=/data/home STRATA_HOME=/data/state \
-    STRATA_MODELS_DIR=/data/models STRATA_WORKSPACE=/data/workspace \
+    STRATA_MODELS_DIR=/data/state/models STRATA_WORKSPACE=/data/workspace \
     XDG_DATA_HOME=/data/home/.local/share XDG_CONFIG_HOME=/data/home/.config \
     STRATA_SHARE_PORT=8787 STRATA_HOST_PORT=47831 STRATA_UI_MODE=window \
     LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 \
     APPIMAGE_EXTRACT_AND_RUN=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 LABEL org.opencontainers.image.title="Strata for fnOS" \
       org.opencontainers.image.version="0.2.29" \
+      org.opencontainers.image.authors="strata" \
+      org.opencontainers.image.vendor="伯承" \
       org.opencontainers.image.source="https://github.com/Bocheng8/strata-fnos"
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
     CMD python3 /opt/fnos/health.py

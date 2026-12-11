@@ -77,10 +77,13 @@ if gateway.exists() or gateway.is_symlink():
 
 required=os.environ.get('STRATA_REQUIRE_AUTHORIZATION')=='1'
 authorized=not required or os.environ.get('STRATA_MODEL_AUTHORIZED')=='1'
+authorization_error=None
 if authorized:
     library=Path(os.environ.get('STRATA_MODEL_LIBRARY','/data/models'))
     if not library.is_dir() or not os.access(library,os.R_OK|os.W_OK|os.X_OK):
-        raise PermissionError('Model folder is not authorized and writable')
+        authorized=False
+        authorization_error='模型目录不可读写，请检查授权目录和文件夹权限后重启应用。已有文件不会被移动或修改。'
+if authorized:
     link=ROOT/'state/models'
     if link.exists() and not link.is_symlink():
         if any(link.iterdir()): raise ValueError('Existing model data requires an explicit migration; nothing was moved')
@@ -104,7 +107,9 @@ for item in Path('/viewer').iterdir():
     target = viewer/item.name
     if not target.exists(): target.symlink_to(item)
 (viewer/'session.json').write_text(json.dumps({'password': password}))
-(viewer/'permissions.json').write_text(json.dumps({'required':required,'authorized':authorized}))
+permission={'required':required,'authorized':authorized}
+if authorization_error:permission['error']=authorization_error
+(viewer/'permissions.json').write_text(json.dumps(permission))
 
 access = ROOT/'access.txt'
 if not access.exists():

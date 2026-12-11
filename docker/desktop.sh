@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-if [ "${STRATA_REQUIRE_AUTHORIZATION:-0}" = 1 ] && [ "${STRATA_MODEL_AUTHORIZED:-0}" != 1 ]; then
+if ! python3 -c 'import json,sys;sys.exit(0 if json.load(open("/data/runtime/viewer/permissions.json"))["authorized"] else 1)'; then
   echo "Waiting for fnOS model-folder authorization."
   exec sleep infinity
 fi

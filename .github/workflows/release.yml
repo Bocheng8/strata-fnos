@@ -43,6 +43,19 @@ jobs:
           docker cp tests/authorization_smoke.py strata-unauthorized:/tmp/check.py
           docker exec strata-unauthorized python3 /tmp/check.py
           docker rm -f strata-unauthorized
+          docker run -d --name strata-readonly --network host --shm-size 1g -v /tmp/strata-models:/models:ro -e STRATA_REQUIRE_AUTHORIZATION=1 -e STRATA_MODEL_AUTHORIZED=1 -e STRATA_MODEL_LIBRARY=/models strata-fnos:test
+          docker cp tests/authorization_smoke.py strata-readonly:/tmp/check.py
+          docker exec strata-readonly python3 /tmp/check.py --unwritable
+          docker rm -f strata-readonly
+      - name: Verify default standalone model library
+        run: |
+          mkdir -p /tmp/strata-fresh-models
+          chmod 755 /tmp/strata-fresh-models
+          sudo chown root:root /tmp/strata-fresh-models
+          docker run -d --name strata-library --network host --shm-size 1g -v /tmp/strata-fresh-models:/models -e STRATA_MODEL_LIBRARY=/models -e STRATA_MODELS_DIR=/data/state/models strata-fnos:test
+          docker cp tests/standalone_library_smoke.py strata-library:/tmp/check.py
+          docker exec -u 1000 strata-library python3 /tmp/check.py
+          docker rm -f strata-library
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -65,6 +78,7 @@ jobs:
           docker cp strata-test:/data/runtime/logs evidence/runtime-logs || true
           docker rm -f strata-test || true
           docker rm -f strata-unauthorized || true
+          docker rm -f strata-readonly strata-library || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

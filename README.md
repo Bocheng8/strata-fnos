@@ -50,7 +50,7 @@ docker compose up -d
 
 NVIDIA 使用 `docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d`。AMD 使用 `docker-compose.amd.yml`，Intel/其他 DRI 设备使用 `docker-compose.dri.yml`；DRI 设备组号按宿主实际情况设置。
 
-模型默认放在宿主的 `./models`，可在 `.env` 中把 `STRATA_MODEL_PATH` 改为已有模型库的绝对路径，确保 `PUID` / `PGID` 对它可读写。模型目录与聊天和引擎数据分开挂载。
+模型默认放在宿主的 `./models`，可在 `.env` 中把 `STRATA_MODEL_PATH` 改为已有模型库的绝对路径，确保 `PUID` / `PGID` 对它可读写。模型目录与聊天和引擎数据分开挂载。新建且为空的 root 所有模型目录仅初始化目录自身的用户身份；已有文件和飞牛授权目录不做所有者变更。模型目录不可写时会显示修复提示，并阻止启动和模型下载。
 
 更改 `.env` 中 `STRATA_API_PORT` 可以调整 API 端口。`STRATA_UI_PORT` 调整独立桌面网页端口；设置为 `0` 可关闭它，只保留 Unix socket 网关。
 

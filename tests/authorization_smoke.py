@@ -2,13 +2,16 @@ import json
 from pathlib import Path
 import socket
 import time
+import sys
 
 for _ in range(60):
     permission=Path('/data/runtime/viewer/permissions.json')
     if permission.exists() and Path('/gateway/app.sock').exists():break
     time.sleep(1)
 data=json.loads(permission.read_text())
-assert data=={'required':True,'authorized':False}
+if '--unwritable' in sys.argv:
+    assert data['required'] and not data['authorized'] and data.get('error'),data
+else:assert data=={'required':True,'authorized':False}
 assert not Path('/data/state/models').exists(),'Model folder was created without authorization'
 with socket.socket(socket.AF_UNIX) as client:
     client.settimeout(5)

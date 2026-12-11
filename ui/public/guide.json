@@ -3,6 +3,6 @@
   {"title":"先授权模型文件夹","label":"01 · 模型存放位置","image":"screens/authorization.jpg","alt":"Strata 模型目录授权页面","body":"首次进入时，点击“授权模型文件夹”，在飞牛应用设置中添加可读写的目录并保存。下载的模型和模型缓存默认放在该目录。","tip":"第一个授权目录在文件选择器中显示为 /models；其他授权目录显示在 /authorized 中。已有模型无需重新下载。"},
   {"title":"准备引擎，下载或导入模型","label":"02 · 模型管理","image":"screens/models.jpg","alt":"Strata 模型管理页面","body":"按首次启动引导安装匹配设备的引擎，再打开模型管理，选择适合显存的模型进行下载。已有模型可从自己的模型文件夹导入或调用。","tip":"首次准备引擎和下载大模型需要时间。没有识别到受支持的显卡时，请检查 NAS 驱动和容器显卡支持。"},
   {"title":"加载模型，开始聊天","label":"03 · 日常使用","image":"screens/chat.jpg","alt":"Strata 聊天页面的模型选择与输入区域","body":"在模型管理中加载模型，回到“新聊天”输入问题。会话、下载、任务和运行监控都可以从侧边栏访问。","tip":"模型未加载或正在下载时不能进行本地推理。选择与设备能力相符的上下文长度和模型大小。"},
-  {"title":"让其他设备调用 NAS API","label":"04 · Serving","image":"screens/serving.jpg","alt":"Strata Serving 页面与 API 设置","body":"从侧边栏的更多功能进入 Serving，生成 API Key，再启用局域网共享。将页面显示的 NAS 地址和 API Key 填入客户端。","tip":"默认 API 端口为 8787；发生冲突时以 Serving 页面实际地址为准。不要把桌面内部连接端口当作推理接口。"},
+  {"title":"让其他设备调用 NAS API","label":"04 · Serving","image":"screens/serving.jpg","alt":"Strata Serving 页面与 API 设置","body":"从侧边栏“更多”进入“API 服务（Serving）”，生成 API Key，再启用局域网共享。将“供其他设备使用的地址”和 API Key 填入客户端。","tip":"默认 API 端口为 8787；发生冲突时以 Serving 页面实际地址为准。不要把桌面内部连接端口当作推理接口。"},
   {"title":"随时从设置重新查看","label":"准备就绪","image":"screens/settings.jpg","alt":"Strata 设置中的使用教程与赞赏支持入口","body":"以后打开“设置 → 使用教程”即可重新查看本教程。“设置 → 赞赏支持”提供自愿赞赏和交流合作入口。","tip":"跳过或关闭教程后不会在同一浏览器反复弹出。应用所有功能均可直接使用，无需赞赏。"}
 ]

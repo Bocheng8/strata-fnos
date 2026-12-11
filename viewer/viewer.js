@@ -2,10 +2,16 @@ import { initializeExperience } from './experience.js';
 initializeExperience();
 async function start() {
 const permission = await fetch(new URL('permissions.json', location.href), {cache:'no-store'}).then(r=>r.json());
-if (permission.required && !permission.authorized) {
+if (!permission.authorized) {
   const status = document.querySelector('#status');
   status.dataset.state='authorization';
   status.innerHTML = '<div class="authorization-card"><img src="./fnos/strata.png" width="64" height="64" alt="Strata"><h2>选择模型文件夹</h2><p>请在飞牛应用设置中为 Strata 授权模型文件夹。下载的模型和已有模型均使用授权目录。</p><button id="authorize" style="padding:12px 20px;border-radius:10px">授权模型文件夹</button><p><a href="" style="color:#9cf">授权保存后刷新</a></p></div>';
+  if(permission.error)status.querySelector('p').textContent=permission.error;
+  if(!permission.required){
+    status.querySelector('h2').textContent='检查模型文件夹';
+    status.querySelector('p').textContent=permission.error||'请检查 Docker 模型目录的读写权限与 PUID / PGID 设置，然后重新启动容器。';
+    document.querySelector('#authorize').hidden=true;
+  }
   document.querySelector('#authorize').onclick = async () => {
     try { const {TrimApp}=await import('./fnos-sdk.js'); await new TrimApp().openAppSetting(); }
     catch { status.querySelector('p').textContent='请打开：飞牛应用中心 → Strata → 设置 → 可访问文件夹，授权模型目录并保存。'; }

@@ -16,3 +16,5 @@ __pycache__/
 *.pyc
 .ci-tools/
 evidence/
+
+审核资料/*.zip
