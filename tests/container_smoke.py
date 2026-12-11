@@ -46,6 +46,10 @@ with socket.socket(socket.AF_UNIX) as gateway:
     gateway.sendall(('GET /app/stratanas/websockify HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: '+key+'\r\n\r\n').encode())
     response=gateway.recv(4096)
     assert b'101 Switching Protocols' in response,response
+    while b'RFB ' not in response:
+        block=gateway.recv(4096)
+        assert block,'VNC backend closed before its protocol greeting'
+        response+=block
 
 api=ports['api']
 # Enable sharing through the same public host route that the original Serving page uses.

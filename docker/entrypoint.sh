@@ -14,6 +14,8 @@ for device in /dev/dri/renderD* /dev/kfd; do
   usermod -aG "$device_group" "$account"
 done
 mkdir -p /data/{home,state,models,workspace,app,runtime} /gateway
+mkdir -p /tmp/.X11-unix
+chmod 1777 /tmp/.X11-unix
 for folder in /data /data/home /data/state /data/models /data/workspace /data/app /data/runtime /gateway; do chown "$PUID:$PGID" "$folder"; done
 gosu "$PUID:$PGID" python3 /opt/fnos/bootstrap.py &
 loading_pid=$!

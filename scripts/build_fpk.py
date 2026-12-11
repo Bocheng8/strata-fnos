@@ -38,7 +38,13 @@ export PATH=/var/apps/python312/target/bin:$PATH
 python3 "$TRIM_APPDEST/configure_nas.py"
 '''
     (pack/'cmd/install_callback').write_bytes(callback.encode())
-    (pack/'cmd/config_callback').write_bytes(callback.encode())
+    configuration_callback=callback+'''
+if ! docker compose --project-name stratanas --project-directory "$TRIM_APPDEST/docker" up -d --force-recreate; then
+  printf '%s\n' '模型目录授权已保存，但容器配置未应用；请在应用中心停止后重新启动 Strata。' > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+  exit 1
+fi
+'''
+    (pack/'cmd/config_callback').write_bytes(configuration_callback.encode())
     (pack/'cmd/upgrade_callback').write_bytes(callback.encode())
     main = '''#!/bin/bash
 set -u

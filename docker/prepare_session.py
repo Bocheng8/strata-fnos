@@ -13,6 +13,21 @@ ROOT = Path(os.environ.get('STRATA_DATA_ROOT', '/data'))
 runtime = ROOT/'runtime'
 runtime.mkdir(parents=True, exist_ok=True)
 
+# Container restarts retain /tmp, but process IDs are recycled in a new namespace.
+# Probe the actual X socket instead of believing a stale .X99-lock PID.
+xsock=Path('/tmp/.X11-unix/X99')
+if xsock.exists():
+    with socket.socket(socket.AF_UNIX) as probe:
+        try: probe.connect(str(xsock))
+        except ConnectionRefusedError:
+            if xsock.lstat().st_uid!=os.getuid(): raise RuntimeError('Foreign X display socket')
+            xsock.unlink()
+        else: raise RuntimeError('X display :99 is already active')
+xlock=Path('/tmp/.X99-lock')
+if xlock.exists():
+    if xlock.lstat().st_uid!=os.getuid() or not stat.S_ISREG(xlock.lstat().st_mode): raise RuntimeError('Foreign X display lock')
+    xlock.unlink()
+
 def port(name, default, optional=False):
     raw = (os.environ.get(name) or str(default)).strip()
     if not raw.isdecimal() or not (1024 <= int(raw) <= 65535 or optional and int(raw) == 0):
