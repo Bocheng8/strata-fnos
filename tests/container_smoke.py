@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import socket
 import time
+import re
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, ProxyHandler
 
@@ -41,6 +42,15 @@ with socket.socket(socket.AF_UNIX) as gateway:
     assert b'101 Switching Protocols' in response,response
 
 api=int(os.environ.get('STRATA_SHARE_PORT','8787'))
+# Enable sharing through the same public host route that the original Serving page uses.
+state=json.loads(Path('/data/state/data/state.json').read_text())
+if not state.get('serving',{}).get('otherDevices'):
+    token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
+    request=Request(f'http://127.0.0.1:{port}/api/serving',method='POST',
+        data=json.dumps({'otherDevices':True,'generateKey':True}).encode(),
+        headers={'Content-Type':'application/json','x-strata-token':token})
+    with http.open(request,timeout=10) as response: assert response.status==200
+    time.sleep(1)
 try:
     http.open(f'http://127.0.0.1:{api}/v1/models',timeout=5)
     raise AssertionError('Missing API key was accepted')

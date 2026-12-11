@@ -49,8 +49,8 @@ if gateway.exists() or gateway.is_symlink():
 state_file = ROOT/'state/data/state.json'
 state_file.parent.mkdir(parents=True, exist_ok=True)
 if not state_file.exists():
-    state_file.write_text(json.dumps({'version': 1, 'modelsDir': '/data/models', 'serving': {
-        'otherDevices': True, 'apiKey': 'sk-strata-'+secrets.token_hex(24), 'pauseServing': False}}))
+    # Keep the original Windows/desktop first-run defaults. The user enables API sharing in Serving.
+    state_file.write_text(json.dumps({'version': 1}))
 
 prefs = ROOT/'home/.local/share/strata/shell-prefs.json'
 prefs.parent.mkdir(parents=True, exist_ok=True)
@@ -106,6 +106,9 @@ http {{ include /etc/nginx/mime.types;
 access_log /dev/stdout; sendfile on;
 client_body_temp_path /data/runtime/nginx/body;
 proxy_temp_path /data/runtime/nginx/proxy;
+fastcgi_temp_path /data/runtime/nginx/fastcgi;
+uwsgi_temp_path /data/runtime/nginx/uwsgi;
+scgi_temp_path /data/runtime/nginx/scgi;
 server {{ listen unix:/gateway/app.sock; {locations} }}
 {public}
 }}'''
