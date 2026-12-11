@@ -12,7 +12,11 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, ProxyHandler
 
 http=build_opener(ProxyHandler({}))
-port=int(os.environ.get('STRATA_HOST_PORT','47831'))
+for _ in range(60):
+    if Path('/data/runtime/ports.json').exists(): break
+    time.sleep(1)
+ports=json.loads(Path('/data/runtime/ports.json').read_text())
+port=ports['host']
 for attempt in range(180):
     try:
         with http.open(f'http://127.0.0.1:{port}/',timeout=3) as response:
@@ -41,14 +45,16 @@ with socket.socket(socket.AF_UNIX) as gateway:
     response=gateway.recv(4096)
     assert b'101 Switching Protocols' in response,response
 
-api=int(os.environ.get('STRATA_SHARE_PORT','8787'))
+api=ports['api']
 # Enable sharing through the same public host route that the original Serving page uses.
 state=json.loads(Path('/data/state/data/state.json').read_text())
 if not state.get('serving',{}).get('otherDevices'):
     token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
-    request=Request(f'http://127.0.0.1:{port}/api/serving',method='POST',
-        data=json.dumps({'otherDevices':True,'generateKey':True}).encode(),
+    request=Request(f'http://127.0.0.1:{port}/api/serving',method='PATCH',
+        data=json.dumps({'generateKey':True}).encode(),
         headers={'Content-Type':'application/json','x-strata-token':token})
+    with http.open(request,timeout=10) as response: assert response.status==200
+    request=Request(f'http://127.0.0.1:{port}/api/serving/share',method='POST',data=b'{\"enabled\":true}',headers={'Content-Type':'application/json','x-strata-token':token})
     with http.open(request,timeout=10) as response: assert response.status==200
     time.sleep(1)
 try:

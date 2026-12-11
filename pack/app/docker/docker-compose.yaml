@@ -6,6 +6,8 @@ services:
     environment:
       STRATA_SHARE_PORT: "${wizard_api_port:-8787}"
       STRATA_UI_PORT: "0"
+      STRATA_REQUIRE_AUTHORIZATION: "1"
+      STRATA_MODEL_AUTHORIZED: "0"
     volumes:
       - "${TRIM_DATA_SHARE_PATHS}:/data"
       - "${TRIM_APPDEST}:/gateway"

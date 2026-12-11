@@ -11,5 +11,7 @@ desktop_uidir = ui
 desktop_applaunchname = stratanas.main
 install_dep_apps = docker,python312
 os_min_version = 1.2.1102
+disable_authorization_path = false
+micro_app = true
 checkport = false
 ctl_stop = true

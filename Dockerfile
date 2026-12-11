@@ -1,10 +1,10 @@
 FROM ubuntu:24.04
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl openssl python3 gosu supervisor nginx-light novnc websockify \
+    ca-certificates curl openssl gnupg python3 gosu supervisor nginx-light novnc websockify \
     xvfb x11vnc x11-utils openbox dbus-x11 xauth scrot \
     libgtk-3-0t64 libwebkit2gtk-4.1-0 libayatana-appindicator3-1 librsvg2-2 \
-    libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri libegl1 libgbm1 libnss3 \
+    libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri libegl1 libgbm1 libnss3 libnuma1 libdrm-amdgpu1 \
     fonts-noto-core fonts-noto-cjk xdg-utils zenity \
     && rm -rf /var/lib/apt/lists/*
 ARG STRATA_APP_URL=https://github.com/Niko1221/Strata/releases/download/v0.2.29/Strata-0.2.29-linux-x86_64.AppImage

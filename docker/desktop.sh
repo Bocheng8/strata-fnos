@@ -1,5 +1,9 @@
 #!/bin/bash
 set -euo pipefail
+if [ "${STRATA_REQUIRE_AUTHORIZATION:-0}" = 1 ] && [ "${STRATA_MODEL_AUTHORIZED:-0}" != 1 ]; then
+  echo "Waiting for fnOS model-folder authorization."
+  exec sleep infinity
+fi
 for n in $(seq 1 60); do xdpyinfo >/dev/null 2>&1 && break; sleep 1; done
 cd /data/runtime
 wanted=$(sha256sum /data/app/Strata.AppImage | cut -d' ' -f1)

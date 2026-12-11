@@ -27,9 +27,19 @@ ui = port('STRATA_UI_PORT', 0, True)
 ports = [api, host, vnc, ws]+([ui] if ui else [])
 if len(set(ports)) != len(ports):
     raise ValueError('API, desktop host, VNC, websocket and web ports must differ')
-for number in ports:
-    with socket.socket() as probe:
-        probe.bind(('0.0.0.0', number))
+def available(number):
+    for candidate in range(number, min(number+100,65536)):
+        if candidate in chosen: continue
+        with socket.socket() as probe:
+            try: probe.bind(('0.0.0.0',candidate))
+            except OSError: continue
+            chosen.add(candidate)
+            return candidate
+    raise ValueError('No available application port near '+str(number))
+chosen=set()
+api,host,vnc,ws = [available(n) for n in (api,host,vnc,ws)]
+ui=available(ui) if ui else 0
+(runtime/'ports.json').write_text(json.dumps({'api':api,'host':host,'vnc':vnc,'websocket':ws,'ui':ui}))
 
 # An interrupted container must not leave a stale Unix socket that blocks the next start.
 gateway = Path('/gateway/app.sock')
@@ -52,6 +62,18 @@ if not state_file.exists():
     # Keep the original Windows/desktop first-run defaults. The user enables API sharing in Serving.
     state_file.write_text(json.dumps({'version': 1}))
 
+required=os.environ.get('STRATA_REQUIRE_AUTHORIZATION')=='1'
+authorized=not required or os.environ.get('STRATA_MODEL_AUTHORIZED')=='1'
+if authorized:
+    library=Path(os.environ.get('STRATA_MODEL_LIBRARY','/data/models'))
+    if not library.is_dir() or not os.access(library,os.R_OK|os.W_OK|os.X_OK):
+        raise PermissionError('Model folder is not authorized and writable')
+    link=ROOT/'state/models'
+    if link.exists() and not link.is_symlink():
+        if any(link.iterdir()): raise ValueError('Existing model data requires an explicit migration; nothing was moved')
+        link.rmdir()
+    if not link.is_symlink(): link.symlink_to(library,target_is_directory=True)
+
 prefs = ROOT/'home/.local/share/strata/shell-prefs.json'
 prefs.parent.mkdir(parents=True, exist_ok=True)
 previous = json.loads(prefs.read_text()) if prefs.exists() else {}
@@ -69,6 +91,7 @@ for item in Path('/viewer').iterdir():
     target = viewer/item.name
     if not target.exists(): target.symlink_to(item)
 (viewer/'session.json').write_text(json.dumps({'password': password}))
+(viewer/'permissions.json').write_text(json.dumps({'required':required,'authorized':authorized}))
 
 access = ROOT/'access.txt'
 if not access.exists():
@@ -117,12 +140,13 @@ server {{ listen unix:/gateway/app.sock; {locations} }}
 commands = {
     'xvfb': 'Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp -ac',
     'openbox': '/opt/fnos/window-manager.sh',
-    'vnc': f'x11vnc -display :99 -rfbport {vnc} -localhost -rfbauth /data/runtime/vnc.pass -forever -shared -repeat -xkb -noxdamage',
+    'vnc': f'x11vnc -display :99 -rfbport {vnc} -localhost -no6 -rfbauth /data/runtime/vnc.pass -forever -shared -repeat -xkb -noxdamage',
     'websocket': f'websockify --web=/usr/share/novnc 127.0.0.1:{ws} 127.0.0.1:{vnc}',
     'nginx': "/bin/bash -c 'umask 000; exec nginx -c /data/runtime/nginx.conf -g \"daemon off;\"'",
     'strata': '/opt/fnos/desktop.sh',
 }
 conf = '[supervisord]\nnodaemon=true\nlogfile=/data/runtime/logs/supervisord.log\npidfile=/data/runtime/supervisord.pid\n'
+conf += f'environment=STRATA_SHARE_PORT="{api}",STRATA_HOST_PORT="{host}"\n'
 for index, (name, command) in enumerate(commands.items()):
     conf += f'\n[program:{name}]\ncommand={command}\npriority={index+10}\nautorestart=true\nstartsecs=3\nstopasgroup=true\nkillasgroup=true\nstdout_logfile=/data/runtime/logs/{name}.log\nstderr_logfile=/data/runtime/logs/{name}.error.log\n'
 (runtime/'supervisord.conf').write_text(conf)

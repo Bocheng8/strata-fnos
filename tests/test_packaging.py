@@ -27,10 +27,16 @@ class PackagingTests(unittest.TestCase):
             compose=(folder/'docker/docker-compose.yaml').read_text()
             self.assertIn('stratanas-desktop',compose)
             self.assertIn('STRATA_UI_PORT: "0"',compose)
-            self.assertIn(str(port),(folder/'docker/.env').read_text())
-            for bad in ('0','65536','47831','5907','6087','x'):
-                with self.assertRaises(ValueError):
-                    module.configure({'TRIM_APPDEST':str(folder),'TRIM_DATA_SHARE_PATHS':'/nas/stratanas-data','wizard_api_port':bad})
+            self.assertIn('8787',(folder/'docker/.env').read_text())
+            mode=module.configure({'TRIM_APPDEST':str(folder),'TRIM_DATA_SHARE_PATHS':'/nas/stratanas-data',
+                'TRIM_DATA_ACCESSIBLE_PATHS':'/nas/models:/nas/existing-models'})
+            compose=(folder/'docker/docker-compose.yaml').read_text()
+            self.assertIn('/nas/models:/models',compose)
+            self.assertIn('/nas/existing-models:/authorized/',compose)
+            self.assertNotIn(':/vol',compose)
+            mode=module.configure({'TRIM_APPDEST':str(folder),'TRIM_DATA_SHARE_PATHS':'/nas/stratanas-data'})
+            self.assertNotIn('/nas/models:/models',(folder/'docker/docker-compose.yaml').read_text())
+            self.assertIn('STRATA_MODEL_AUTHORIZED="0"',(folder/'docker/.env').read_text())
         finally:
             shutil.rmtree(folder)
 
