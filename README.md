@@ -18,7 +18,7 @@
 
 应用中心一键安装，不额外要求选择显卡或填写端口。自动检测识别 NVIDIA、AMD `/dev/kfd`、其他 `/dev/dri` 设备；Intel 用户态 compute / Level Zero 依赖按检测结果自动下载到容器。NVIDIA 需要 NAS 已正确配置 NVIDIA Container Toolkit；AMD/Intel 仍需对应的上游驱动运行环境。安装后从飞牛桌面打开 Strata，即在当前 NAS 标签页的小窗口内运行。
 
-首次打开时点击“授权模型文件夹”，在飞牛应用设置中授权可读写的目录并保存。应用只将系统下发的 `TRIM_DATA_ACCESSIBLE_PATHS` 挂载为模型库，不映射其他 NAS 目录。第一个授权目录作为默认模型库，其他授权目录可在原版文件选择器中浏览。更改或撤销授权后保存设置并重启应用，以更新容器挂载。
+首次打开时点击“授权模型文件夹”，在飞牛应用设置中授权可读写的目录并保存。应用只将系统下发的 `TRIM_DATA_ACCESSIBLE_PATHS` 挂载为模型库，不映射其他 NAS 目录。第一个授权目录作为默认模型库，其他授权目录可在原版文件选择器中浏览。更改或撤销授权后保存设置，应用将重新创建容器以更新挂载；若平台提示需要重启，请在应用中心停止后重新启动。
 
 `stratanas-data` 共享目录保存工作区、聊天、设置及下载的引擎；模型保存在用户授权的独立目录，不随应用卸载删除。应用不递归修改授权目录的所有者和权限，不自动移动或删除已有模型。首次拉取容器和展开桌面程序需要额外磁盘空间，下载大模型前请按上游要求检查内存、显存和磁盘。
 
@@ -47,6 +47,8 @@ docker compose up -d
 在 `http://NAS-IP:8790/app/stratanas/` 访问桌面。用户名 `strata`，随机密码保存在应用自己的 `data/access.txt`。可由管理员使用 `docker exec strata-fnos cat /data/access.txt` 在本机查看；不要把该文件上传到 GitHub。
 
 NVIDIA 使用 `docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d`。AMD 使用 `docker-compose.amd.yml`，Intel/其他 DRI 设备使用 `docker-compose.dri.yml`；DRI 设备组号按宿主实际情况设置。
+
+模型默认放在宿主的 `./models`，可在 `.env` 中把 `STRATA_MODEL_PATH` 改为已有模型库的绝对路径，确保 `PUID` / `PGID` 对它可读写。模型目录与聊天和引擎数据分开挂载。
 
 更改 `.env` 中 `STRATA_API_PORT` 可以调整 API 端口。`STRATA_UI_PORT` 调整独立桌面网页端口；设置为 `0` 可关闭它，只保留 Unix socket 网关。
 

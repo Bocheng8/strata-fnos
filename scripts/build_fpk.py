@@ -15,7 +15,7 @@ def prepare():
 version = 0.2.29-1
 display_name = Strata
 desc = <p>Strata 桌面版的飞牛 NAS 适配。运行上游官方 Linux 桌面程序，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
-changelog = <p>基于官方 Strata 0.2.29，增加飞牛 iframe 桌面入口、持久化模型和设置、自定义 API 端口及显卡设备映射。</p>
+changelog = <p>基于官方 Strata 0.2.29，增加飞牛 iframe 桌面入口、授权模型目录、持久化设置、原版 API 和自动显卡设备映射。</p>
 platform = x86
 source = thirdparty
 maintainer = Bocheng
