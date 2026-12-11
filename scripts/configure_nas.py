@@ -36,6 +36,7 @@ def configure(env):
     image: ghcr.io/bocheng8/strata-fnos:0.2.29-fnos.1
     container_name: stratanas-desktop
     network_mode: host
+    stop_grace_period: 60s
     restart: unless-stopped
     shm_size: 1gb
     environment:

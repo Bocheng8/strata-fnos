@@ -4,6 +4,7 @@ services:
     build: .
     container_name: strata-fnos
     network_mode: host
+    stop_grace_period: 60s
     restart: unless-stopped
     shm_size: 1gb
     environment:

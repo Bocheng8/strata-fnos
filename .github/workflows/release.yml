@@ -6,6 +6,9 @@ on:
 permissions:
   contents: read
   packages: write
+concurrency:
+  group: strata-fnos-release
+  cancel-in-progress: true
 jobs:
   desktop:
     runs-on: ubuntu-latest
@@ -24,7 +27,9 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Start desktop and verify gateway and API
         run: |
-          docker run -d --name strata-test --network host --shm-size 1g -e STRATA_UI_PORT=18790 strata-fnos:test
+          mkdir -p /tmp/strata-models
+          chmod 777 /tmp/strata-models
+          docker run -d --name strata-test --network host --stop-timeout 60 --shm-size 1g -v /tmp/strata-models:/models -e STRATA_REQUIRE_AUTHORIZATION=1 -e STRATA_MODEL_AUTHORIZED=1 -e STRATA_MODEL_LIBRARY=/models -e STRATA_UI_PORT=18790 strata-fnos:test
           docker cp tests/container_smoke.py strata-test:/tmp/smoke.py
           docker exec strata-test python3 /tmp/smoke.py
           docker exec strata-test sh -c 'DISPLAY=:99 scrot /data/runtime/strata-desktop.png'
@@ -38,6 +43,10 @@ jobs:
           docker cp tests/authorization_smoke.py strata-unauthorized:/tmp/check.py
           docker exec strata-unauthorized python3 /tmp/check.py
           docker rm -f strata-unauthorized
+      - name: Verify Intel dependency download and installation
+        run: |
+          docker cp tests/intel_dependencies_smoke.py strata-test:/tmp/intel-check.py
+          docker exec -u 0 strata-test python3 /tmp/intel-check.py
       - name: Collect desktop logs
         if: always()
         run: |

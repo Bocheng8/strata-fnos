@@ -164,5 +164,5 @@ if authorized:
     cache=str(library/'.cache')
     conf=conf.rstrip()+f',HF_HOME="{cache}/huggingface",HF_HUB_CACHE="{cache}/huggingface/hub",HUGGINGFACE_HUB_CACHE="{cache}/huggingface/hub",MODELSCOPE_CACHE="{cache}/modelscope",TORCH_HOME="{cache}/torch"\n'
 for index, (name, command) in enumerate(commands.items()):
-    conf += f'\n[program:{name}]\ncommand={command}\npriority={index+10}\nautorestart=true\nstartsecs=3\nstopasgroup=true\nkillasgroup=true\nstdout_logfile=/data/runtime/logs/{name}.log\nstderr_logfile=/data/runtime/logs/{name}.error.log\n'
+    conf += f'\n[program:{name}]\ncommand={command}\npriority={index+10}\nstopwaitsecs=45\nautorestart=true\nstartsecs=3\nstopasgroup=true\nkillasgroup=true\nstdout_logfile=/data/runtime/logs/{name}.log\nstderr_logfile=/data/runtime/logs/{name}.error.log\n'
 (runtime/'supervisord.conf').write_text(conf)

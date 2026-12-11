@@ -55,15 +55,23 @@ api=ports['api']
 # Enable sharing through the same public host route that the original Serving page uses.
 state_file=Path('/data/state/data/state.json')
 state=json.loads(state_file.read_text()) if state_file.exists() else {}
-if not state.get('serving',{}).get('otherDevices'):
+if not state.get('serving',{}).get('apiKey'):
     token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
     request=Request(f'http://127.0.0.1:{port}/api/serving',method='PATCH',
         data=json.dumps({'generateKey':True}).encode(),
         headers={'Content-Type':'application/json','x-strata-token':token})
     with http.open(request,timeout=10) as response: assert response.status==200
-    request=Request(f'http://127.0.0.1:{port}/api/serving/share',method='POST',data=json.dumps({'enabled':True}).encode(),headers={'Content-Type':'application/json','x-strata-token':token})
-    with http.open(request,timeout=10) as response: assert response.status==200
-    time.sleep(1)
+token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
+request=Request(f'http://127.0.0.1:{port}/api/serving/share',method='POST',data=json.dumps({'enabled':True}).encode(),headers={'Content-Type':'application/json','x-strata-token':token})
+with http.open(request,timeout=10) as response: assert response.status==200
+time.sleep(1)
+# Confirm actual model writes resolve into the authorized bind mount.
+models_root=Path('/data/state/models')
+assert models_root.resolve()==Path('/models').resolve()
+model_marker=models_root/'.fnos-validation'
+if model_marker.exists(): assert model_marker.read_text()=='authorized'
+else: model_marker.write_text('authorized')
+assert Path('/models/.fnos-validation').read_text()=='authorized'
 try:
     http.open(f'http://127.0.0.1:{api}/v1/models',timeout=5)
     raise AssertionError('Missing API key was accepted')

@@ -6,4 +6,5 @@ python3 /opt/fnos/prepare_session.py
 export XDG_RUNTIME_DIR=/data/runtime/xdg
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
-exec dbus-run-session -- supervisord -n -c /data/runtime/supervisord.conf
+export DBUS_SESSION_BUS_ADDRESS="$(dbus-daemon --session --fork --print-address)"
+exec supervisord -n -c /data/runtime/supervisord.conf
