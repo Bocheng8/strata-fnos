@@ -14,7 +14,7 @@ for device in /dev/dri/renderD* /dev/kfd; do
   usermod -aG "$device_group" "$account"
 done
 mkdir -p /data/{home,state,models,workspace,app,runtime} /gateway
-for folder in /data/home /data/state /data/models /data/workspace /data/app /data/runtime /gateway; do chown "$PUID:$PGID" "$folder"; done
+for folder in /data /data/home /data/state /data/models /data/workspace /data/app /data/runtime /gateway; do chown "$PUID:$PGID" "$folder"; done
 if [ ! -f /data/app/Strata.AppImage ]; then
   install -o "$PUID" -g "$PGID" -m 755 /opt/strata/Strata.AppImage /data/app/Strata.AppImage
 fi

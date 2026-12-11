@@ -37,6 +37,8 @@ jobs:
         run: |
           mkdir -p evidence
           docker logs strata-test > evidence/container.log 2>&1 || true
+          docker exec strata-test sh -c 'DISPLAY=:99 scrot /data/runtime/strata-desktop.png' || true
+          docker cp strata-test:/data/runtime/strata-desktop.png evidence/strata-desktop.png || true
           docker cp strata-test:/data/runtime/logs evidence/runtime-logs || true
           docker rm -f strata-test || true
       - uses: actions/upload-artifact@v4

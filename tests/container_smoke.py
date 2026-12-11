@@ -51,4 +51,11 @@ request=Request(f'http://127.0.0.1:{api}/v1/models',headers={'Authorization':'Be
 with http.open(request,timeout=10) as response:
     models=json.load(response)
     assert models['object']=='list' and isinstance(models['data'],list)
+fingerprint=hashlib.sha256(state['serving']['apiKey'].encode()).hexdigest()
+record=Path('/data/runtime/test-key-sha256')
+if record.exists(): assert record.read_text()==fingerprint,'API key changed after restart'
+else: record.write_text(fingerprint)
+marker=Path('/data/workspace/test-persistence.txt')
+if marker.exists(): assert marker.read_text()=='retained','Workspace data changed after restart'
+else: marker.write_text('retained')
 print('Official Strata host, desktop gateway, websocket and authenticated NAS API: PASS')

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import secrets
 import socket
+import stat
 import subprocess
 
 ROOT = Path(os.environ.get('STRATA_DATA_ROOT', '/data'))
@@ -29,6 +30,21 @@ if len(set(ports)) != len(ports):
 for number in ports:
     with socket.socket() as probe:
         probe.bind(('0.0.0.0', number))
+
+# An interrupted container must not leave a stale Unix socket that blocks the next start.
+gateway = Path('/gateway/app.sock')
+if gateway.exists() or gateway.is_symlink():
+    info = gateway.lstat()
+    if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.getuid():
+        raise ValueError('Gateway path is not an application-owned socket')
+    with socket.socket(socket.AF_UNIX) as probe:
+        probe.settimeout(1)
+        try:
+            probe.connect(str(gateway))
+        except ConnectionRefusedError:
+            gateway.unlink()
+        else:
+            raise ValueError('Another desktop gateway is already running')
 
 state_file = ROOT/'state/data/state.json'
 state_file.parent.mkdir(parents=True, exist_ok=True)
