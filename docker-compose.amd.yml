@@ -1,0 +1,8 @@
+services:
+  strata:
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    group_add:
+      - ${RENDER_GID:-109}
+      - ${VIDEO_GID:-44}

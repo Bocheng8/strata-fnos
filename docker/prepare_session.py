@@ -1,0 +1,109 @@
+"""Prepare only this application's files; never rewrite an existing Strata profile."""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+
+ROOT = Path(os.environ.get('STRATA_DATA_ROOT', '/data'))
+runtime = ROOT/'runtime'
+runtime.mkdir(parents=True, exist_ok=True)
+
+def port(name, default, optional=False):
+    raw = (os.environ.get(name) or str(default)).strip()
+    if not raw.isdecimal() or not (1024 <= int(raw) <= 65535 or optional and int(raw) == 0):
+        raise ValueError(f'{name} must be a valid port')
+    return int(raw)
+
+api = port('STRATA_SHARE_PORT', 8787)
+host = port('STRATA_HOST_PORT', 47831)
+vnc = port('STRATA_VNC_PORT', 5907)
+ws = port('STRATA_WS_PORT', 6087)
+ui = port('STRATA_UI_PORT', 0, True)
+ports = [api, host, vnc, ws]+([ui] if ui else [])
+if len(set(ports)) != len(ports):
+    raise ValueError('API, desktop host, VNC, websocket and web ports must differ')
+for number in ports:
+    with socket.socket() as probe:
+        probe.bind(('0.0.0.0', number))
+
+state_file = ROOT/'state/data/state.json'
+state_file.parent.mkdir(parents=True, exist_ok=True)
+if not state_file.exists():
+    state_file.write_text(json.dumps({'version': 1, 'modelsDir': '/data/models', 'serving': {
+        'otherDevices': True, 'apiKey': 'sk-strata-'+secrets.token_hex(24), 'pauseServing': False}}))
+
+prefs = ROOT/'home/.local/share/strata/shell-prefs.json'
+prefs.parent.mkdir(parents=True, exist_ok=True)
+previous = json.loads(prefs.read_text()) if prefs.exists() else {}
+previous.update({'port': host, 'tray': False})
+prefs.write_text(json.dumps(previous))
+
+password_file = ROOT/'runtime/viewer-password'
+if not password_file.exists():
+    password_file.write_text(secrets.token_hex(4))
+password = password_file.read_text().strip()
+subprocess.run(['x11vnc', '-storepasswd', password, str(runtime/'vnc.pass')], check=True, capture_output=True)
+viewer = runtime/'viewer'
+viewer.mkdir(exist_ok=True)
+for item in Path('/viewer').iterdir():
+    target = viewer/item.name
+    if not target.exists(): target.symlink_to(item)
+(viewer/'session.json').write_text(json.dumps({'password': password}))
+
+access = ROOT/'access.txt'
+if not access.exists():
+    basic = secrets.token_urlsafe(24)
+    hashed = subprocess.check_output(['openssl', 'passwd', '-6', basic], text=True).strip()
+    (runtime/'htpasswd').write_text('strata:'+hashed+'\n')
+    access.write_text('Desktop username: strata\nDesktop password: '+basic+'\nAPI key: open Serving in Strata.\n')
+    access.chmod(0o600)
+
+locations = '''
+location = / { return 302 /app/stratanas/; }
+location = /app/stratanas { return 302 /app/stratanas/; }
+location = /app/stratanas/health { proxy_pass http://127.0.0.1:HOST/; }
+location /app/stratanas/websockify {
+    proxy_pass http://127.0.0.1:WS;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_read_timeout 86400s;
+    proxy_buffering off;
+}
+location /app/stratanas/ {
+    alias /data/runtime/viewer/;
+    index index.html;
+    add_header Cache-Control "no-store" always;
+    add_header Content-Security-Policy "frame-ancestors 'self'" always;
+}
+'''.replace('WS', str(ws)).replace('HOST', str(host))
+public = f'''server {{ listen 0.0.0.0:{ui}; auth_basic "Strata desktop";
+auth_basic_user_file /data/runtime/htpasswd; {locations} }}''' if ui else ''
+nginx = f'''pid /data/runtime/nginx/nginx.pid;
+error_log /dev/stderr;
+events {{ worker_connections 256; }}
+http {{ include /etc/nginx/mime.types;
+access_log /dev/stdout; sendfile on;
+client_body_temp_path /data/runtime/nginx/body;
+proxy_temp_path /data/runtime/nginx/proxy;
+server {{ listen unix:/gateway/app.sock; {locations} }}
+{public}
+}}'''
+(runtime/'nginx.conf').write_text(nginx)
+
+commands = {
+    'xvfb': 'Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp -ac',
+    'openbox': '/opt/fnos/window-manager.sh',
+    'vnc': f'x11vnc -display :99 -rfbport {vnc} -localhost -rfbauth /data/runtime/vnc.pass -forever -shared -repeat -xkb -noxdamage',
+    'websocket': f'websockify --web=/usr/share/novnc 127.0.0.1:{ws} 127.0.0.1:{vnc}',
+    'nginx': "/bin/bash -c 'umask 000; exec nginx -c /data/runtime/nginx.conf -g \"daemon off;\"'",
+    'strata': '/opt/fnos/desktop.sh',
+}
+conf = '[supervisord]\nnodaemon=true\nlogfile=/data/runtime/logs/supervisord.log\npidfile=/data/runtime/supervisord.pid\n'
+for index, (name, command) in enumerate(commands.items()):
+    conf += f'\n[program:{name}]\ncommand={command}\npriority={index+10}\nautorestart=true\nstartsecs=3\nstopasgroup=true\nkillasgroup=true\nstdout_logfile=/data/runtime/logs/{name}.log\nstderr_logfile=/data/runtime/logs/{name}.error.log\n'
+(runtime/'supervisord.conf').write_text(conf)

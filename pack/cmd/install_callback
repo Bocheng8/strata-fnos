@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+export PATH=/var/apps/python312/target/bin:$PATH
+python3 "$TRIM_APPDEST/configure_nas.py"

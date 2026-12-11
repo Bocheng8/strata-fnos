@@ -1,0 +1,61 @@
+name: Build and verify Strata fnOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the official desktop carrier
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          platforms: linux/amd64
+          tags: strata-fnos:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start desktop and verify gateway and API
+        run: |
+          docker run -d --name strata-test --network host --shm-size 1g -e STRATA_UI_PORT=18790 strata-fnos:test
+          docker cp tests/container_smoke.py strata-test:/tmp/smoke.py
+          docker exec strata-test python3 /tmp/smoke.py
+          docker exec strata-test sh -c 'DISPLAY=:99 scrot /data/runtime/strata-desktop.png'
+          mkdir -p evidence
+          docker cp strata-test:/data/runtime/strata-desktop.png evidence/strata-desktop.png
+          docker restart strata-test
+          docker exec strata-test python3 /tmp/smoke.py
+      - name: Collect desktop logs
+        if: always()
+        run: |
+          mkdir -p evidence
+          docker logs strata-test > evidence/container.log 2>&1 || true
+          docker cp strata-test:/data/runtime/logs evidence/runtime-logs || true
+          docker rm -f strata-test || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-validation
+          path: evidence/
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish verified desktop image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/bocheng8/strata-fnos:latest
+            ghcr.io/bocheng8/strata-fnos:0.2.29-fnos.1
+          cache-from: type=gha

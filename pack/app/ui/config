@@ -1,0 +1,14 @@
+{
+  ".url": {
+    "stratanas.main": {
+      "title": "Strata",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/stratanas",
+      "gatewaySocket": "app.sock",
+      "url": "/app/stratanas/",
+      "allUsers": true
+    }
+  }
+}

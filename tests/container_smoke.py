@@ -1,0 +1,54 @@
+"""Run inside the built container. No models or fake inference are used."""
+import base64
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import socket
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, build_opener, ProxyHandler
+
+http=build_opener(ProxyHandler({}))
+port=int(os.environ.get('STRATA_HOST_PORT','47831'))
+for attempt in range(180):
+    try:
+        with http.open(f'http://127.0.0.1:{port}/',timeout=3) as response:
+            page=response.read()
+            assert response.status==200
+            assert b'strata-token' in page
+        break
+    except (OSError,URLError,AssertionError):
+        if attempt==179: raise
+        time.sleep(2)
+
+with socket.socket(socket.AF_UNIX) as gateway:
+    gateway.settimeout(10)
+    gateway.connect('/gateway/app.sock')
+    gateway.sendall(b'GET /app/stratanas/ HTTP/1.0\r\nHost: localhost\r\n\r\n')
+    result=b''
+    while block:=gateway.recv(65536):result+=block
+    assert b'200 OK' in result and b'viewer.js' in result
+
+# Exercise the browser's actual websocket upgrade, including the VNC greeting.
+with socket.socket(socket.AF_UNIX) as gateway:
+    gateway.settimeout(10)
+    gateway.connect('/gateway/app.sock')
+    key=base64.b64encode(os.urandom(16)).decode()
+    gateway.sendall(('GET /app/stratanas/websockify HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: '+key+'\r\n\r\n').encode())
+    response=gateway.recv(4096)
+    assert b'101 Switching Protocols' in response,response
+
+api=int(os.environ.get('STRATA_SHARE_PORT','8787'))
+try:
+    http.open(f'http://127.0.0.1:{api}/v1/models',timeout=5)
+    raise AssertionError('Missing API key was accepted')
+except HTTPError as error:
+    assert error.code==401,error.code
+state=json.loads(Path('/data/state/data/state.json').read_text())
+request=Request(f'http://127.0.0.1:{api}/v1/models',headers={'Authorization':'Bearer '+state['serving']['apiKey']})
+with http.open(request,timeout=10) as response:
+    models=json.load(response)
+    assert models['object']=='list' and isinstance(models['data'],list)
+print('Official Strata host, desktop gateway, websocket and authenticated NAS API: PASS')

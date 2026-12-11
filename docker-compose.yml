@@ -1,0 +1,19 @@
+services:
+  strata:
+    image: ghcr.io/bocheng8/strata-fnos:0.2.29-fnos.1
+    build: .
+    container_name: strata-fnos
+    network_mode: host
+    restart: unless-stopped
+    shm_size: 1gb
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      STRATA_SHARE_PORT: ${STRATA_API_PORT:-8787}
+      STRATA_HOST_PORT: ${STRATA_HOST_PORT:-47831}
+      STRATA_VNC_PORT: ${STRATA_VNC_PORT:-5907}
+      STRATA_WS_PORT: ${STRATA_WS_PORT:-6087}
+      STRATA_UI_PORT: ${STRATA_UI_PORT:-8790}
+    volumes:
+      - ${STRATA_DATA_DIR:-./data}:/data
+      - ${STRATA_GATEWAY_DIR:-./gateway}:/gateway
