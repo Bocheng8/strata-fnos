@@ -1,8 +1,8 @@
 appname = stratanas
 version = 0.2.29
 display_name = Strata
-desc = <p>Strata 桌面版的飞牛 NAS 适配。运行上游官方 Linux 桌面程序，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文轮播教程，设置中可重新查看教程及赞赏支持。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
-changelog = <p>基于官方 Strata 0.2.29，增加飞牛 iframe 桌面入口、授权模型目录、原版 API、自动显卡设备映射、截图轮播教程和设置赞赏页。</p>
+desc = <p>Strata 桌面版的飞牛 NAS 适配。运行上游官方 Linux 桌面程序，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文轮播教程，设置中可重新查看教程。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
+changelog = <p>基于官方 Strata 0.2.29，增加飞牛 iframe 桌面入口、授权模型目录、原版 API、自动显卡设备映射。</p>
 platform = x86
 source = thirdparty
 maintainer = strata
