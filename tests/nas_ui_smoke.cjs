@@ -52,7 +52,7 @@ const playwright=require(process.env.STRATA_PLAYWRIGHT || '../.ci-tools/node_mod
     await page.goto(host,{waitUntil:'domcontentloaded'});
     await page.waitForTimeout(1800);
     for(let i=0;i<3;i++){
-      const skip=page.getByRole('button',{name:/Go straight to the app|直接进入应用|Continue without an engine|不安装引擎继续|不使用引擎继续/}).first();
+      const skip=page.getByRole('button',{name:/Go straight to the app|直接进入应用|Continue without an engine|不安装引擎[，,]?继续|不使用引擎继续/}).first();
       if(await skip.isVisible()){await skip.click();await page.waitForTimeout(600);}
     }
     for(const route of ['chat','models','serving','monitor','settings']){
