@@ -45,6 +45,7 @@ set -u
 case "${1:-}" in
 start|stop) exit 0 ;;
 status)
+  if docker inspect stratanas-desktop 2>/dev/null | grep -q '"Status": "running"'; then exit 0; fi
   curl --silent --fail --max-time 4 --unix-socket "$TRIM_APPDEST/app.sock" http://localhost/app/stratanas/ >/dev/null 2>&1 && exit 0
   exit 3 ;;
 *) exit 1 ;;
@@ -56,7 +57,7 @@ esac
       'config/resource': {'docker-project':{'projects':[{'name':'stratanas','path':'docker'}]},
                          'data-share':{'shares':[{'name':'stratanas-data'}]}},
       'app/ui/config': {'.url':{'stratanas.main':{'title':'Strata','icon':'images/icon_{0}.png','type':'iframe','protocol':'',
-                      'gatewayPrefix':'/app/stratanas','gatewaySocket':'app.sock','url':'/app/stratanas/','allUsers':True}}},
+                      'gatewayPrefix':'/app/stratanas','gatewaySocket':'app.sock','url':'/app/stratanas/','allUsers':False}}},
 
     }
     old_wizard = pack/'wizard/install'

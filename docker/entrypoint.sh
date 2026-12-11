@@ -14,8 +14,14 @@ for device in /dev/dri/renderD* /dev/kfd; do
   usermod -aG "$device_group" "$account"
 done
 mkdir -p /data/{home,state,models,workspace,app,runtime} /gateway
-python3 /opt/fnos/gpu_dependencies.py
 for folder in /data /data/home /data/state /data/models /data/workspace /data/app /data/runtime /gateway; do chown "$PUID:$PGID" "$folder"; done
+gosu "$PUID:$PGID" python3 /opt/fnos/bootstrap.py &
+loading_pid=$!
+trap 'kill "$loading_pid" 2>/dev/null || true' EXIT
+python3 /opt/fnos/gpu_dependencies.py
+kill "$loading_pid" 2>/dev/null || true
+wait "$loading_pid" 2>/dev/null || true
+trap - EXIT
 if [ ! -f /data/app/Strata.AppImage ]; then
   install -o "$PUID" -g "$PGID" -m 755 /opt/strata/Strata.AppImage /data/app/Strata.AppImage
 fi

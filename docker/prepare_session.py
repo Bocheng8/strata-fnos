@@ -31,6 +31,7 @@ def available(number):
     for candidate in range(number, min(number+100,65536)):
         if candidate in chosen: continue
         with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
             try: probe.bind(('0.0.0.0',candidate))
             except OSError: continue
             chosen.add(candidate)
@@ -56,11 +57,8 @@ if gateway.exists() or gateway.is_symlink():
         else:
             raise ValueError('Another desktop gateway is already running')
 
-state_file = ROOT/'state/data/state.json'
-state_file.parent.mkdir(parents=True, exist_ok=True)
-if not state_file.exists():
-    # Keep the original Windows/desktop first-run defaults. The user enables API sharing in Serving.
-    state_file.write_text(json.dumps({'version': 1}))
+# Do not pre-create state.json. Only Strata itself knows its complete first-run schema.
+(ROOT/'state/data').mkdir(parents=True, exist_ok=True)
 
 required=os.environ.get('STRATA_REQUIRE_AUTHORIZATION')=='1'
 authorized=not required or os.environ.get('STRATA_MODEL_AUTHORIZED')=='1'
@@ -132,7 +130,7 @@ proxy_temp_path /data/runtime/nginx/proxy;
 fastcgi_temp_path /data/runtime/nginx/fastcgi;
 uwsgi_temp_path /data/runtime/nginx/uwsgi;
 scgi_temp_path /data/runtime/nginx/scgi;
-server {{ listen unix:/gateway/app.sock; {locations} }}
+server {{ listen unix:/gateway/app.sock; if ($http_x_trim_isadmin = "false") {{ return 403; }} {locations} }}
 {public}
 }}'''
 (runtime/'nginx.conf').write_text(nginx)
@@ -147,6 +145,9 @@ commands = {
 }
 conf = '[supervisord]\nnodaemon=true\nlogfile=/data/runtime/logs/supervisord.log\npidfile=/data/runtime/supervisord.pid\n'
 conf += f'environment=STRATA_SHARE_PORT="{api}",STRATA_HOST_PORT="{host}"\n'
+if authorized:
+    cache=str(library/'.cache')
+    conf=conf.rstrip()+f',HF_HOME="{cache}/huggingface",HF_HUB_CACHE="{cache}/huggingface/hub",HUGGINGFACE_HUB_CACHE="{cache}/huggingface/hub",MODELSCOPE_CACHE="{cache}/modelscope",TORCH_HOME="{cache}/torch"\n'
 for index, (name, command) in enumerate(commands.items()):
     conf += f'\n[program:{name}]\ncommand={command}\npriority={index+10}\nautorestart=true\nstartsecs=3\nstopasgroup=true\nkillasgroup=true\nstdout_logfile=/data/runtime/logs/{name}.log\nstderr_logfile=/data/runtime/logs/{name}.error.log\n'
 (runtime/'supervisord.conf').write_text(conf)

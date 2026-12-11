@@ -17,8 +17,8 @@ def configure(env):
     number = int(raw)
     if number in (47831, 5907, 6087):
         raise ValueError('API 端口与应用内部端口冲突，请选择其他端口。')
-    with socket.socket() as probe:
-        probe.bind(('0.0.0.0', number))
+    # The existing process may own its API port while permissions are being edited.
+    # Actual port availability is checked/selected inside the new container session.
     nvidia = Path('/dev/nvidiactl').exists()
     amd = Path('/dev/kfd').exists()
     dri = Path('/dev/dri').exists()

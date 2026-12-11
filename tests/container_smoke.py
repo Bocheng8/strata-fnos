@@ -19,6 +19,8 @@ ports=json.loads(Path('/data/runtime/ports.json').read_text())
 port=ports['host']
 for attempt in range(180):
     try:
+        ports=json.loads(Path('/data/runtime/ports.json').read_text())
+        port=ports['host']
         with http.open(f'http://127.0.0.1:{port}/',timeout=3) as response:
             page=response.read()
             assert response.status==200
@@ -47,14 +49,15 @@ with socket.socket(socket.AF_UNIX) as gateway:
 
 api=ports['api']
 # Enable sharing through the same public host route that the original Serving page uses.
-state=json.loads(Path('/data/state/data/state.json').read_text())
+state_file=Path('/data/state/data/state.json')
+state=json.loads(state_file.read_text()) if state_file.exists() else {}
 if not state.get('serving',{}).get('otherDevices'):
     token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
     request=Request(f'http://127.0.0.1:{port}/api/serving',method='PATCH',
         data=json.dumps({'generateKey':True}).encode(),
         headers={'Content-Type':'application/json','x-strata-token':token})
     with http.open(request,timeout=10) as response: assert response.status==200
-    request=Request(f'http://127.0.0.1:{port}/api/serving/share',method='POST',data=b'{\"enabled\":true}',headers={'Content-Type':'application/json','x-strata-token':token})
+    request=Request(f'http://127.0.0.1:{port}/api/serving/share',method='POST',data=json.dumps({'enabled':True}).encode(),headers={'Content-Type':'application/json','x-strata-token':token})
     with http.open(request,timeout=10) as response: assert response.status==200
     time.sleep(1)
 try:
@@ -75,3 +78,4 @@ marker=Path('/data/workspace/test-persistence.txt')
 if marker.exists(): assert marker.read_text()=='retained','Workspace data changed after restart'
 else: marker.write_text('retained')
 print('Official Strata host, desktop gateway, websocket and authenticated NAS API: PASS')
+time.sleep(15)  # Let the real WebKit window finish its first-run rendering before capturing it.

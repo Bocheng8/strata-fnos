@@ -32,6 +32,12 @@ jobs:
           docker cp strata-test:/data/runtime/strata-desktop.png evidence/strata-desktop.png
           docker restart strata-test
           docker exec strata-test python3 /tmp/smoke.py
+      - name: Verify unapproved model folders are not used
+        run: |
+          docker run -d --name strata-unauthorized --network host --shm-size 1g -e STRATA_REQUIRE_AUTHORIZATION=1 -e STRATA_MODEL_AUTHORIZED=0 strata-fnos:test
+          docker cp tests/authorization_smoke.py strata-unauthorized:/tmp/check.py
+          docker exec strata-unauthorized python3 /tmp/check.py
+          docker rm -f strata-unauthorized
       - name: Collect desktop logs
         if: always()
         run: |
@@ -41,6 +47,7 @@ jobs:
           docker cp strata-test:/data/runtime/strata-desktop.png evidence/strata-desktop.png || true
           docker cp strata-test:/data/runtime/logs evidence/runtime-logs || true
           docker rm -f strata-test || true
+          docker rm -f strata-unauthorized || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
