@@ -29,6 +29,9 @@ const server=http.createServer((req,res)=>{
       if(!await page.locator('.setupmodal').isVisible())break;
     }
     await page.locator('.setupmodal').waitFor({state:'hidden',timeout:30000});
+    const icon=page.locator('svg.st-icon use').first();await icon.waitFor({state:'attached'});
+    const href=await icon.getAttribute('href');assert.ok(href.startsWith('/app/stratanas/icons/'),href);
+    const sprite=await page.request.get(new URL(href.split('#')[0],url).href);assert.equal(sprite.status(),200);assert.ok((await sprite.text()).includes('<symbol'));
     fs.mkdirSync('evidence/native-ui',{recursive:true});
     for(const route of ['chat','models','serving','monitor','settings']){
       await page.goto(url+'#/'+route);await page.waitForTimeout(1500);

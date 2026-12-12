@@ -32,7 +32,7 @@ async function endHost(){
   const old=child;child=null;hostPort=null;
   if(!old)return;
   old.kill('SIGTERM');
-  for(let i=0;i<100&&old.exitCode===null&&old.signalCode===null;i++)await delay(100);
+  for(let i=0;i<600&&old.exitCode===null&&old.signalCode===null;i++)await delay(100);
   if(old.exitCode===null&&old.signalCode===null)old.kill('SIGKILL');
 }
 async function reload(){
@@ -145,9 +145,16 @@ server.on('upgrade',(req,client,head)=>{
   });upstream.on('error',()=>client.destroy());client.on('error',()=>upstream.destroy());client.on('close',()=>upstream.destroy());
 });
 if(fs.existsSync(socket)){
-  const stat=fs.lstatSync(socket);if(!stat.isSocket()||stat.uid!==process.getuid())throw Error('Gateway path is not an app-owned socket');
-  // The verified CLI avoids a second instance. Remove only this user's stale socket.
-  fs.unlinkSync(socket);
+  const stat=fs.lstatSync(socket);if(!stat.isSocket())throw Error('Gateway path is not a socket');
+  const active=await new Promise((resolve,reject)=>{
+    const probe=net.connect(socket,()=>{probe.destroy();resolve(true);});
+    probe.setTimeout(1500,()=>{probe.destroy();reject(Error('现有 Strata 服务未响应，请先在应用中心停止旧版。'));});
+    probe.once('error',e=>{if(['ECONNREFUSED','ENOENT'].includes(e.code))resolve(false);else reject(e);});
+  });
+  if(active)throw Error('Strata 已有其他实例运行，请先停止旧版应用。');
+  // A previous container may have used the administrator UID. Only the stale
+  // socket inside this app's own installation directory is removed.
+  try{fs.unlinkSync(socket);}catch(e){if(e.code!=='ENOENT')throw e;}
 }
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(socket,resolve);});fs.chmodSync(socket,0o666);
 console.log('Native fnOS gateway ready',socket);

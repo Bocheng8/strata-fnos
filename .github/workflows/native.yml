@@ -58,6 +58,7 @@ jobs:
         if: always()
         with:
           name: native-validation-evidence
+          retention-days: 7
           path: |
             evidence/
             !evidence/native/var/runtime-*/**
@@ -66,6 +67,7 @@ jobs:
         if: always()
         with:
           name: native-offline-runtime
+          retention-days: 1
           compression-level: 0
           path: |
             native-runtime.tar.gz

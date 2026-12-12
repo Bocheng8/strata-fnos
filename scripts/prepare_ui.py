@@ -28,6 +28,7 @@ def prepare(source, native=False):
     shutil.copy2(ROOT/'ui/NasPages.css',source/'src/components/NasPages.css')
     shutil.copytree(ROOT/'ui/public',source/'public/fnos',dirs_exist_ok=True)
     if native:
+        replace_once(source/'src/components/ui.tsx','`/icons/sprite.svg?v=2#i-${name}`','`${import.meta.env.BASE_URL}icons/sprite.svg?v=2#i-${name}`')
         shutil.copy2(ROOT/'viewer/fnos-sdk.js',source/'public/fnos/fnos-sdk.js')
         shutil.copy2(ROOT/'ui/NasFileActions.ts',source/'src/lib/NasFileActions.ts')
         replace_once(source/'src/lib/deliverables.ts',"import { api }", "import { nasOpenFile } from './NasFileActions';\nimport { api }")

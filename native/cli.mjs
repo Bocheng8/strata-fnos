@@ -34,7 +34,7 @@ try{
     process.exitCode=await health(config)?0:3;
   }else if(action==='stop'){
     const live=await health(config);
-    if(live){process.kill(live.pid,'SIGTERM');for(let i=0;i<120;i++){if(!await health(config))break;await delay(250);}}
+    if(live){process.kill(live.pid,'SIGTERM');for(let i=0;i<300;i++){if(!await health(config))break;await delay(250);}}
     // Never signal an unverified recycled PID from a stale file.
     fs.rmSync(pidFile,{force:true});
   }else throw Error('Unknown lifecycle action');

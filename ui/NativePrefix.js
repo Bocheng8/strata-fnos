@@ -2,7 +2,8 @@
 (()=>{
   const prefix='/app/stratanas';
   globalThis.__STRATA_HOST__=prefix;
-  const map=value=>{const u=new URL(value,location.href);const origin=u.origin.replace(/^ws/,'http');if(origin===location.origin&&(/^\/(api|fnos)\//.test(u.pathname)))u.pathname=prefix+u.pathname;return u.href;};
+  const rooted=/^\/(api|fnos|icons|fonts|examples|assets)\//;
+  const map=value=>{const u=new URL(value,location.href);const origin=u.origin.replace(/^ws/,'http');if(origin===location.origin&&rooted.test(u.pathname))u.pathname=prefix+u.pathname;return u.href;};
   const original=window.fetch.bind(window);
   window.fetch=(input,init)=>original(input instanceof Request?new Request(map(input.url),input):map(input),init);
   for(const key of ['EventSource','WebSocket']){
@@ -11,10 +12,10 @@
   }
   // Host responses include raw file/image URLs rooted at /api; React assigns these
   // to DOM properties as well as attributes. Keep them inside the NAS app gateway.
-  for(const [Type,key] of [[HTMLImageElement,'src'],[HTMLIFrameElement,'src'],[HTMLAnchorElement,'href'],[HTMLSourceElement,'src']]){
+  for(const [Type,key] of [[HTMLImageElement,'src'],[HTMLIFrameElement,'src'],[HTMLAnchorElement,'href'],[HTMLSourceElement,'src'],[HTMLMediaElement,'src'],[HTMLVideoElement,'poster']]){
     const descriptor=Object.getOwnPropertyDescriptor(Type.prototype,key);
     Object.defineProperty(Type.prototype,key,{...descriptor,set(value){descriptor.set.call(this,map(value));}});
   }
   const attribute=Element.prototype.setAttribute;
-  Element.prototype.setAttribute=function(name,value){return attribute.call(this,name,/^(src|href)$/i.test(name)&&/^\/(api|fnos)\//.test(String(value))?map(value):value);};
+  Element.prototype.setAttribute=function(name,value){return attribute.call(this,name,/^(src|href|poster)$/i.test(name)&&rooted.test(String(value))?map(value):value);};
 })();

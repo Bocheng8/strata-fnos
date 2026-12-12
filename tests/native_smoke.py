@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import socket
 import time
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -36,8 +37,11 @@ def ready():
 assert os.getuid()!=0,'Lifecycle tests must not run as root'
 assert 'docker-project' not in json.loads((ROOT/'pack-native/config/resource').read_text())
 assert 'install_dep_apps' not in (ROOT/'pack-native/manifest').read_text()
+assert subprocess.run(['/bin/sh',str(APP/'native/main.sh'),'status'],env=ENV).returncode==3
+command('stop');assert not (BASE/'var/native-runtime.path').exists(),'Status/stop unexpectedly extracted the runtime'
 start=time.monotonic();command('setup');command('start');assert time.monotonic()-start<60,'Offline install/start exceeded 60 seconds'
 assert request('/native/health')[0]==200
+pid=json.loads(request('/native/health')[1])['pid'];command('start');assert json.loads(request('/native/health')[1])['pid']==pid
 assert json.loads(request('/permissions.json')[1])['authorized'] is False
 assert b'authorize.js' in request()[1]
 assert request('/',headers={'Origin':'https://evil.example','Sec-Fetch-Site':'cross-site'})[0]==403
@@ -62,7 +66,9 @@ assert api({})[0]==401
 status,body=api({'Authorization':'Bearer '+key});assert status==200 and json.loads(body)['object']=='list'
 assert (BASE/'data/state/models').resolve()==(BASE/'models').resolve()
 (BASE/'models/.native-test').write_text('retained')
-command('stop');command('start');ready();command('status')
+command('stop')
+with socket.socket(socket.AF_UNIX) as stale:stale.bind(str(APP/'app.sock'))
+command('start');ready();command('status')
 assert json.loads((BASE/'data/state/data/state.json').read_text())['serving']['apiKey']==key
 assert (BASE/'models/.native-test').read_text()=='retained'
 # Revoking authorization stops the host, without deleting authorized files or requesting a download.
