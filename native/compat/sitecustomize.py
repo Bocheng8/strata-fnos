@@ -11,10 +11,11 @@ _runtime=Path(__file__).resolve().parents[1]
 _library=_runtime/'abi/usr/lib/x86_64-linux-gnu'
 _loader=_library/'ld-linux-x86-64.so.2'
 _Popen=subprocess.Popen
+_needs_abi=tuple(map(int,os.confstr('CS_GNU_LIBC_VERSION').split()[-1].split('.'))) < (2,39)
 
 class NativeEnginePopen(_Popen):
     def __init__(self,args,*positional,**kwargs):
-        if isinstance(args,(list,tuple)) and args and not kwargs.get('shell') and not kwargs.get('executable') and _loader.is_file():
+        if _needs_abi and isinstance(args,(list,tuple)) and args and not kwargs.get('shell') and not kwargs.get('executable') and _loader.is_file():
             candidate=Path(os.fsdecode(args[0]))
             # Control validates the signed component before starting it. This
             # launch adapter changes argv, never the executable or its manifest.

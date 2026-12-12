@@ -17,7 +17,7 @@ def build(work,output):
     subprocess.run(['apt-get',*options,'update'],check=True)
     intel=['intel-opencl-icd','libze1','libze-intel-gpu1']
     deps=subprocess.check_output(['apt-cache',*options,'depends','--recurse','--no-recommends','--no-suggests','--no-conflicts','--no-breaks','--no-replaces','--no-enhances',*intel],text=True)
-    packages=set(intel+['libnuma1','libgomp1'])
+    packages=set(intel+['libnuma1','libgomp1','ocl-icd-libopencl1'])
     for line in deps.splitlines():
         if re.fullmatch(r'(?:lib|intel-)[a-zA-Z0-9+.-]+(?::amd64)?',line) and not line.startswith(('libc6','libc-bin','libc-dev','libgccjit')):packages.add(line)
     subprocess.run(['apt-get',*options,'download',*sorted(packages)],cwd=root/'archives',check=True)
@@ -34,7 +34,7 @@ def build(work,output):
     (target/'packages.json').write_text(json.dumps(manifest,indent=2))
     # Generic engine dependencies needed by CUDA/HIP CPU helpers, privately scoped.
     base=output/'gpu/base';base.mkdir(parents=True,exist_ok=True)
-    for pattern in ('libnuma.so*','libgomp.so*'):
+    for pattern in ('libnuma.so*','libgomp.so*','libOpenCL.so*'):
         for folder in (extracted/'usr/lib/x86_64-linux-gnu',extracted/'lib/x86_64-linux-gnu'):
             for file in folder.glob(pattern):
                 if file.is_file():shutil.copy2(file,base/file.name)
