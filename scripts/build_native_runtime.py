@@ -18,6 +18,7 @@ def run(*args,cwd=WORK):
 
 def main():
     WORK.mkdir(exist_ok=True)
+    lock=json.loads((ROOT/'upstream.lock.json').read_text())
     image=WORK/'Strata.AppImage'
     if not image.exists():run('curl','-fL','--retry','4',URL,'-o',str(image))
     assert hashlib.sha256(image.read_bytes()).hexdigest()==SHA,'Official AppImage checksum mismatch'
@@ -30,15 +31,24 @@ def main():
         origin=resources/name
         if not origin.exists():raise FileNotFoundError(f'Missing upstream component: {origin}')
         shutil.copytree(origin,output/name,symlinks=True,dirs_exist_ok=True)
+    control=lock['nativeControl'];control_archive=WORK/'control.tar.gz'
+    run('curl','-fL','--retry','4',control['url'],'-o',str(control_archive))
+    assert hashlib.sha256(control_archive.read_bytes()).hexdigest()==control['sha256'],'Control checksum mismatch'
+    control_stage=WORK/'control-update';control_stage.mkdir(exist_ok=True)
+    with tarfile.open(control_archive) as t:t.extractall(control_stage,filter='data')
+    control_root=next(p.parent for p in control_stage.rglob('BUNDLE.json') if (p.parent/'strata.py').exists())
+    (output/'control').rename(WORK/'control-from-appimage')
+    shutil.copytree(control_root,output/'control',symlinks=True)
     print('Official resource layout:',sorted(p.name for p in resources.iterdir()),flush=True)
     # Carry optional upstream engine payload, when shipped, without activating a wrong GPU engine.
     for name in ('engine-bundle','licenses'):
         if (resources/name).exists():shutil.copytree(resources/name,output/name,symlinks=True,dirs_exist_ok=True)
     source=WORK/'source';source.mkdir(exist_ok=True)
-    archive=ROOT/'vendor/strata-host-0.2.29.tar.gz'
-    assert hashlib.sha256(archive.read_bytes()).hexdigest()=='901783445bbfa0bf794436ac8c1a0b920975c1b3fd0065b14ac3c86d3d28a9f6'
+    archive=ROOT/lock['nativeHost']['archive']
+    assert hashlib.sha256(archive.read_bytes()).hexdigest()==lock['nativeHost']['sha256']
     with tarfile.open(archive) as t:t.extractall(source,filter='data')
     host=source/'app/host'
+    shutil.copytree(host/'server',output/'host/server',dirs_exist_ok=True)
     run('python3',str(ROOT/'scripts/prepare_ui.py'),str(host),'--native')
     run('npm','ci','--ignore-scripts','--no-audit','--no-fund',cwd=host)
     run('npm','run','typecheck',cwd=host)
@@ -56,6 +66,11 @@ def main():
     # Keep glibc and its loader from fnOS. Copy other linked libraries privately,
     # recursively, from the Ubuntu 22.04 build baseline (glibc 2.35).
     queue=[browser/'chrome/chrome'];seen=set();packages=set()
+    # NSS loads its crypto providers through dlopen: ldd(chrome) alone omits them.
+    for name in ('libsoftokn3.so','libfreebl3.so','libfreeblpriv3.so','libnssckbi.so'):
+        provider=Path('/usr/lib/x86_64-linux-gnu')/name
+        if not provider.exists():raise FileNotFoundError('Missing NSS provider: '+name)
+        shutil.copy2(provider,library/name);queue.append(library/name)
     excluded=re.compile(r'^(?:libc\.so|libm\.so|libpthread\.so|libdl\.so|librt\.so|libresolv\.so|ld-linux|linux-vdso)')
     while queue:
         binary=queue.pop()
@@ -86,7 +101,7 @@ def main():
     run('python3',str(ROOT/'scripts/build_gpu_runtime.py'),str(WORK),str(output))
     version=subprocess.check_output([str(output/'node/node'),'--version'],text=True).strip()
     python=subprocess.check_output([str(output/'control/python/bin/python3'),'--version'],text=True).strip()
-    (output/'native-runtime-manifest.json').write_text(json.dumps({'upstream':'0.2.29','appImageSha256':SHA,'node':version,'python':python,'arch':'x86_64','uiBase':'/app/stratanas/','realEngine':True},indent=2))
+    (output/'native-runtime-manifest.json').write_text(json.dumps({'upstream':'0.2.29','hostCommit':lock['nativeHost']['commit'],'control':control['version'],'controlSha256':control['sha256'],'appImageSha256':SHA,'node':version,'python':python,'arch':'x86_64','uiBase':'/app/stratanas/','realEngine':True},indent=2))
     destination=ROOT/'native-runtime.tar.gz'
     with tarfile.open(destination,'w:gz',compresslevel=6) as t:
         for item in output.iterdir():t.add(item,arcname=item.name)

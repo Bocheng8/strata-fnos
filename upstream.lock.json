@@ -14,5 +14,22 @@
     "sha256": "901783445bbfa0bf794436ac8c1a0b920975c1b3fd0065b14ac3c86d3d28a9f6",
     "scope": "app/host",
     "patch": "scripts/prepare_ui.py"
+  },
+  "nativeHost": {
+    "commit": "7db50583baa0cb355bcb156cd51651260c771546",
+    "archive": "vendor/strata-host-0.2.29-7db5058.tar.gz",
+    "sha256": "4241db726a8678b7ce01568bb459267f74b107a7821eb67eb192ac80a90e628d",
+    "scope": "app/host",
+    "version": "0.2.29"
+  },
+  "nativeControl": {
+    "entry": "strata.py",
+    "format": "tar.gz",
+    "installed_bytes": 340573075,
+    "platform": "linux-x86_64",
+    "sha256": "5b240a63b304ef15f5d02eb7997ff4a3a58aaa01675b412de74243d9f169eaa8",
+    "size": 96682154,
+    "url": "https://github.com/Niko1221/Strata/releases/latest/download/strata-control-0.1.78-linux-x86_64.tar.gz",
+    "version": "0.1.78"
   }
 }

@@ -53,9 +53,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-runtime-and-evidence
+          name: native-validation-evidence
+          path: |
+            evidence/
+            !evidence/native/var/runtime-*/**
+            !evidence/native/data/**
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-offline-runtime
           compression-level: 0
           path: |
             native-runtime.tar.gz
             native-runtime.sha256
-            evidence/

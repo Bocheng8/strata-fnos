@@ -54,6 +54,8 @@ ctl_stop = true
     shutil.copytree(ROOT/'ui/public',pack/'app/public/fnos',dirs_exist_ok=True)
     for name in ('experience.js','fnos-sdk.js'):
         shutil.copy2(ROOT/'viewer'/name,pack/'app/public'/name)
+    shutil.copy2(ROOT/'viewer/fnos-sdk.js',pack/'app/public/fnos/fnos-sdk.js')
+    shutil.copy2(ROOT/'ui/NativePrefix.js',pack/'app/public/fnos/native-prefix.js')
     for name in ('native-runtime.tar.gz','native-runtime.sha256','LICENSE.upstream'):
         shutil.copy2(ROOT/name,pack/'app'/name)
     for script in (pack/'cmd').iterdir():script.chmod(0o755)

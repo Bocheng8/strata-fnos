@@ -71,5 +71,5 @@ for _ in range(100):
 assert not json.loads(request('/permissions.json')[1]).get('authorized')
 assert (BASE/'models/.native-test').read_text()=='retained'
 ENV['TRIM_DATA_ACCESSIBLE_PATHS']=str(BASE/'models');command('configure');ready()
-(BASE/'env.json').write_text(json.dumps(ENV))
+(BASE/'env.json').write_text(json.dumps({k:v for k,v in ENV.items() if k.startswith('TRIM_')}))
 print('PASS: native offline install/start/stop/restart, real host, authorization/revocation, original API authentication and persistence')

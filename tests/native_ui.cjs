@@ -14,6 +14,9 @@ const server=http.createServer((req,res)=>{
     const context=await browser.newContext({viewport:{width:1920,height:1080},locale:'zh-CN'}),page=await context.newPage();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url,{waitUntil:'domcontentloaded'});
+    assert.equal(await page.evaluate(()=>globalThis.__STRATA_HOST__),'/app/stratanas','Native API prefix did not load');
+    const setup=await page.evaluate(async()=>{const r=await fetch('/api/setup');return {status:r.status,body:await r.json()};});
+    assert.equal(setup.status,200);assert.equal(setup.body.app.version,'0.2.29');
     const first=page.locator('.fnos-first-visit');await first.waitFor();
     await first.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();
     await first.locator('img').evaluate(i=>i.decode());
@@ -35,6 +38,7 @@ const server=http.createServer((req,res)=>{
     const guide=page.locator('.fnos-guide');await guide.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();
     await guide.getByRole('button',{name:'下一步',exact:true}).click();await guide.getByRole('heading',{name:'先授权模型文件夹'}).waitFor();
     await page.getByRole('tab',{name:'赞赏支持',exact:true}).click();
+    await page.getByText('你的一份肯定是我不断更新的动力',{exact:true}).waitFor();
     const sizes=await page.locator('.fnos-support-card img').evaluateAll(async a=>{await Promise.all(a.map(i=>i.decode()));return a.map(i=>[i.naturalWidth,i.getBoundingClientRect().height]);});
     assert.equal(sizes.length,3);assert.ok(sizes.every(s=>s[0]>0&&Math.abs(s[1]-sizes[0][1])<1));
     await page.setViewportSize({width:390,height:844});await page.goto(url+'#/chat');await page.waitForTimeout(1500);
