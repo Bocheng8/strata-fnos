@@ -14,6 +14,7 @@ repo = os.environ['GITHUB_REPOSITORY']
 release_id = os.environ['RELEASE_ID']
 release_path = f'repos/{repo}/releases/{release_id}'
 release = gh_json(release_path)
+print('Draft identity:', {key: release.get(key) for key in ['id', 'tag_name', 'draft']}, 'expected', os.environ['RELEASE_TAG'], flush=True)
 assert release['draft'] and release['tag_name'] == os.environ['RELEASE_TAG']
 files = ['stratanas.fpk', 'stratanas.fpk.sha256', 'Strata-native-materials.zip']
 for filename in files:
