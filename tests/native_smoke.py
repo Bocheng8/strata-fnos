@@ -52,6 +52,7 @@ h={'x-strata-token':token,'Origin':'http://nas.test','Sec-Fetch-Site':'same-orig
 assert request('/api/serving','PATCH',{'generateKey':True},{'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'})[0]==403,'Host launch token guard was bypassed'
 assert request('/api/serving','PATCH',{'generateKey':True},h)[0]==200
 assert request('/api/storage/models-directory','POST',{'directory':str(BASE/'unauthorized')},h)[0]==403
+assert request('/api/native/directory','POST',{'directory':str(BASE/'unauthorized')},h)[0]==403
 assert request('/api/serving/share','POST',{'enabled':True},h)[0]==200
 ports=json.loads((BASE/'var/ports.json').read_text());state=json.loads((BASE/'data/state/data/state.json').read_text());key=state['serving']['apiKey']
 time.sleep(1)

@@ -8,9 +8,9 @@
 
 基于官方 Strata **0.2.29 Linux x86_64**，使用上游发布文件和同版本前端源码的 SHA-256 校验。飞牛安装包原生运行 Node host、Control（内含 Python）和 Harness，界面由原版 React 前端在飞牛 iframe 中呈现。无需 Docker、Python 套件、X11 或 VNC，不会在安装时拉取容器镜像。独立 Docker 部署仍单独保留，与飞牛安装包无关。
 
-保留上游聊天、模型管理、Serving、工具和引擎下载机制。补充 NAS 所需的文件夹授权、网关路径适配、首次使用教程和设置页面。原版浏览器工具所需的 Chromium 及用户态共享库也随包提供，不依赖 NAS 另装浏览器。应用自身通过飞牛应用中心更新；引擎和组件继续使用原版更新机制。Windows 的托盘、开机启动及打开资源管理器等操作需要使用飞牛对应的应用管理和文件管理方式。
+保留上游聊天、模型管理、Serving、工具和引擎下载机制。补充 NAS 所需的文件夹授权、网关路径适配、首次使用教程和设置页面。原版浏览器工具所需的 Chromium Headless Shell 及用户态共享库也随包提供，不依赖 NAS 另装浏览器。应用自身通过飞牛应用中心更新；引擎和组件继续使用原版更新机制。Windows 的托盘、开机启动及打开资源管理器等操作需要使用飞牛对应的应用管理和文件管理方式。
 
-显卡检测与推理支持以[上游能力说明](https://github.com/Niko1221/Strata/blob/main/docs/CAPABILITIES.md)为准。NVIDIA、AMD、Intel 均需要 NAS 内核已安装兼容的硬件驱动；应用不会替换 NAS 内核驱动。匹配的引擎与计算运行库由上游机制按需安装，不会把不支持的显卡变为受支持。
+显卡检测与推理支持以[上游能力说明](https://github.com/Niko1221/Strata/blob/main/docs/CAPABILITIES.md)为准。NVIDIA、AMD、Intel 均需要 NAS 内核已安装兼容的硬件驱动；应用不会替换 NAS 内核驱动。匹配的引擎由上游机制按需安装。Intel Level Zero / OpenCL 用户态库已私有打包，检测到 Intel 设备时启用；对于需要较新 GNU ABI 的引擎，使用应用私有动态加载器，保留原始引擎文件和签名，不替换 NAS 系统库。安装包不会把不支持的显卡变为受支持。
 
 ## 飞牛安装
 
@@ -72,3 +72,5 @@ Strata 使用 MIT 许可证，保留于 `LICENSE.upstream`。模型和第三方�
 ## 同版本前端源码
 
 `vendor/strata-host-0.2.29.tar.gz` 来自上游 v0.2.29，提交 `3f72fa282604d2405e00a73c928c5076bc0c0df0` 的 `app/host`，保留 MIT 许可。`upstream.lock.json` 记录归档校验值，`scripts/prepare_ui.py` 仅向设置页增加本发行的教程和赞赏页面。应用版本号与原版一致为 **0.2.29**。
+
+原生版同时纳入上游主分支 `7db50583baa0cb355bcb156cd51651260c771546` 的 host 修复和官方签名更新源中的 Control **0.1.78**。`upstream.lock.json` 记录源码、Control 和 ABI 验证用官方引擎的 SHA-256；更新源已使用上游内置 Ed25519 公钥核验。应用本体版本仍为 **0.2.29**。

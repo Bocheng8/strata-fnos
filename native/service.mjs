@@ -111,11 +111,22 @@ const server=http.createServer(async(req,res)=>{
   if(!permission.authorized||!hostPort){return staticFile(res,path.join(config.app,'public'),'index.html');}
   const upstreamPath=req.url.slice(PREFIX.length)||'/';
   // Only model-directory changes are restricted here; original host retains its launch-token/CSRF checks.
-  if(sub==='/api/storage/models-directory'&&req.method==='POST'){
+  const modelRoutes=new Set(['/api/storage/models-directory','/api/native/directory','/api/native/models-folder/plan','/api/native/models-folder/start','/api/native/local/preview','/api/native/files/scan','/api/native/files/verify','/api/native/downloads','/api/native/operations','/api/native/plan','/api/native/reset-plan']);
+  if(modelRoutes.has(sub)&&req.method==='POST'){
     const blocks=[];let length=0;for await(const b of req){length+=b.length;if(length>65536)return json(res,413,{error:'Request too large'});blocks.push(b);}
     const bytes=Buffer.concat(blocks);let payload;try{payload=JSON.parse(bytes);}catch{return json(res,400,{error:'Invalid JSON'});}
-    const candidate=payload.path||payload.directory;
-    if(candidate&&!allowedModelPath(candidate,config.roots))return json(res,403,{error:'请先在飞牛应用设置中授权该模型目录。'});
+    const candidates=[];
+    for(const object of [payload,payload.args])if(object&&typeof object==='object'){
+      for(const key of ['path','directory','dest','data_dir','gguf_dir'])if(typeof object[key]==='string'&&object[key])candidates.push(object[key]);
+      if(Array.isArray(object.gguf_files))candidates.push(...object.gguf_files.filter(p=>typeof p==='string'&&path.isAbsolute(p)));
+    }
+    for(const candidate of candidates){
+      // Original Control uses an app-owned data root whose models link points
+      // into the authorized library. Permit that alias, without broadening access.
+      const alias=path.join(config.data,'state/Strata-data');
+      const allowed=allowedModelPath(candidate,config.roots)||(path.resolve(candidate)===alias&&allowedModelPath(path.join(alias,'models'),config.roots));
+      if(!allowed)return json(res,403,{error:'请先在飞牛应用设置中授权该模型目录。'});
+    }
     const r=http.request({host:'127.0.0.1',port:hostPort,path:upstreamPath,method:req.method,headers:upstreamHeaders(req)},response=>{res.writeHead(response.statusCode,response.headers);response.pipe(res);});
     r.on('error',()=>json(res,503,{error:'Strata is starting; refresh shortly'}));r.end(bytes);return;
   }

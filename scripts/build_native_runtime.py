@@ -57,11 +57,12 @@ def main():
     # The Windows desktop finds the user's Chrome/Edge. A NAS normally has neither,
     # so ship a private Chromium for the original browser/agent tools as well.
     browser_cache=WORK/'browsers'
-    subprocess.run(['node',str(host/'node_modules/playwright-core/cli.js'),'install','chromium','--no-shell'],
+    subprocess.run(['node',str(host/'node_modules/playwright-core/cli.js'),'install','chromium','--only-shell'],
                    env={**os.environ,'PLAYWRIGHT_BROWSERS_PATH':str(browser_cache)},check=True)
-    chrome=next(p for p in browser_cache.rglob('chrome') if p.is_file() and p.parent.name=='chrome-linux64')
+    chrome=next(p for p in browser_cache.rglob('*') if p.is_file() and p.name in ('headless_shell','chrome-headless-shell'))
     browser=output/'browser'
     shutil.copytree(chrome.parent,browser/'chrome',symlinks=True,dirs_exist_ok=True)
+    (browser/'chrome/chrome').symlink_to(chrome.name)
     library=browser/'lib';library.mkdir(parents=True,exist_ok=True)
     # Keep glibc and its loader from fnOS. Copy other linked libraries privately,
     # recursively, from the Ubuntu 22.04 build baseline (glibc 2.35).
@@ -107,9 +108,9 @@ def main():
     run('python3',str(ROOT/'scripts/build_abi_runtime.py'),str(WORK),str(output))
     shutil.copytree(ROOT/'native/compat',output/'compat',dirs_exist_ok=True)
     control_host=output/'host/server/control-runtime.mjs';text=control_host.read_text()
-    before='  return result;\n'
+    before='\n  return result;\n'
     assert text.count(before)==1
-    text=text.replace(before,"  if(env.STRATA_FNOS_COMPAT && existsSync(join(env.STRATA_FNOS_COMPAT,'sitecustomize.py'))) result.PYTHONPATH=env.STRATA_FNOS_COMPAT;\n"+before)
+    text=text.replace(before,"\n  if(env.STRATA_FNOS_COMPAT && existsSync(join(env.STRATA_FNOS_COMPAT,'sitecustomize.py'))) result.PYTHONPATH=env.STRATA_FNOS_COMPAT;"+before)
     control_host.write_text(text)
     version=subprocess.check_output([str(output/'node/node'),'--version'],text=True).strip()
     python=subprocess.check_output([str(output/'control/python/bin/python3'),'--version'],text=True).strip()
