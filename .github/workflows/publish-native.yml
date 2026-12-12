@@ -8,6 +8,9 @@ on:
       package_sha256:
         description: SHA-256 of the locally signed FPK
         required: true
+      release_id:
+        description: Existing draft release identifier
+        required: true
 permissions:
   contents: write
 jobs:
@@ -18,6 +21,7 @@ jobs:
       UPLOAD_REF: ${{ inputs.upload_ref }}
       PACKAGE_SHA256: ${{ inputs.package_sha256 }}
       RELEASE_TAG: v0.2.29-fnos.2
+      RELEASE_ID: ${{ inputs.release_id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,6 +32,7 @@ jobs:
           import os,re
           assert re.fullmatch(r'build/native-upload-[0-9a-f]{12}',os.environ['UPLOAD_REF'])
           assert re.fullmatch(r'[0-9a-f]{64}',os.environ['PACKAGE_SHA256'])
+          assert re.fullmatch(r'[0-9]+',os.environ['RELEASE_ID'])
           PY
       - uses: actions/checkout@v4
         with:
@@ -58,14 +63,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$RELEASE_TAG" stratanas.fpk stratanas.fpk.sha256 Strata-native-materials.zip --clobber --repo "$GITHUB_REPOSITORY"
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > release.json
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
           python3 - <<'PY'
           import json,os
           release=json.load(open('release.json'));asset=next(a for a in release['assets'] if a['name']=='stratanas.fpk')
           assert asset['digest']=='sha256:'+os.environ['PACKAGE_SHA256']
           assert asset['size']==os.path.getsize('stratanas.fpk')
           PY
-          gh release edit "$RELEASE_TAG" --draft=false --latest --notes-file release-notes-native.md --title "Strata 0.2.29 飞牛原生版（0.2.29-1）" --repo "$GITHUB_REPOSITORY"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          Path('release-patch.json').write_text(json.dumps({'draft':False,'make_latest':'true','name':'Strata 0.2.29 飞牛原生版（0.2.29-1）','body':Path('release-notes-native.md').read_text()}))
+          PY
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --input release-patch.json
       - name: Remove temporary transfer branch
         env:
           GH_TOKEN: ${{ github.token }}
