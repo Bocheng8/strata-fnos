@@ -61,6 +61,7 @@ async function reload(){
   const env={...process.env,...gpuEnvironment(runtime),HOME:home,XDG_DATA_HOME:path.join(home,'.local/share'),XDG_CONFIG_HOME:path.join(home,'.config'),XDG_STATE_HOME:path.join(home,'.local/state'),
     STRATA_HOME:state,STRATA_MODELS_DIR:config.modelRoot,STRATA_WORKSPACE:path.join(data,'workspace'),STRATA_COMPONENTS_DIR:path.join(home,'.local/share/strata/components'),
     STRATA_CONTROL_DIR:path.join(runtime,'control'),STRATA_HARNESS_DIR:path.join(runtime,'harness'),STRATA_PACKAGED:'1',STRATA_REAL_ENGINE:'1',STRATA_NO_ACQUIRE:'1',
+    STRATA_FNOS_COMPAT:path.join(runtime,'compat'),
     STRATA_PORT:String(port),STRATA_BIND:'127.0.0.1',STRATA_SHARE_PORT:String(apiPort),STRATA_UI_MODE:'browser',STRATA_APP_VERSION:'0.2.29',STRATA_EXIT_WITH_PARENT:'1',
     PATH:[path.join(runtime,'node'),path.join(runtime,'control/python/bin'),path.join(runtime,'bin'),process.env.PATH||'/usr/bin:/bin'].join(':'),
     STRATA_BROWSER_PATH:path.join(runtime,'bin/chromium'),STRATA_BROWSER_LOG:path.join(config.run,'logs/browser.log'),STRATA_BROWSER_HEADLESS:'1',

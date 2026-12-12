@@ -31,5 +31,28 @@
     "size": 96682154,
     "url": "https://github.com/Niko1221/Strata/releases/latest/download/strata-control-0.1.78-linux-x86_64.tar.gz",
     "version": "0.1.78"
+  },
+  "nativeEngineProbe": {
+    "archs": [
+      "intel-arc"
+    ],
+    "backend": "sycl",
+    "build_id": "5fc48465d8f7-oneapi2026.1.1",
+    "format": "tar.gz",
+    "installed_bytes": 697698250,
+    "manifest_sha256": "a755448a6de38eff2027857060435002236c662bc59f08ecaac9fd3459247279",
+    "min_driver": {},
+    "min_runtime": null,
+    "notes": "",
+    "platform": "linux-x86_64",
+    "sha256": "753c8b052b244387c746947045c07a2d773f33614039d4f63ca831910d4da013",
+    "size": 189347826,
+    "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.25/strata-engine-0.1.73-linux-x86_64-sycl.tar.gz",
+    "variant": "",
+    "version": "0.1.73"
+  },
+  "feedVerification": {
+    "keyId": "5d1bc23abbeffd0d",
+    "checked": "2026-12-12"
   }
 }

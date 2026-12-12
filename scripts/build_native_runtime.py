@@ -104,6 +104,13 @@ def main():
     text=text.replace(message,'应用本体请通过飞牛应用中心更新；引擎和组件仍可在此更新。').replace("canQuit: mode === 'browser'","canQuit: false")
     app_ui.write_text(text)
     run('python3',str(ROOT/'scripts/build_gpu_runtime.py'),str(WORK),str(output))
+    run('python3',str(ROOT/'scripts/build_abi_runtime.py'),str(WORK),str(output))
+    shutil.copytree(ROOT/'native/compat',output/'compat',dirs_exist_ok=True)
+    control_host=output/'host/server/control-runtime.mjs';text=control_host.read_text()
+    before='  return result;\n'
+    assert text.count(before)==1
+    text=text.replace(before,"  if(env.STRATA_FNOS_COMPAT && existsSync(join(env.STRATA_FNOS_COMPAT,'sitecustomize.py'))) result.PYTHONPATH=env.STRATA_FNOS_COMPAT;\n"+before)
+    control_host.write_text(text)
     version=subprocess.check_output([str(output/'node/node'),'--version'],text=True).strip()
     python=subprocess.check_output([str(output/'control/python/bin/python3'),'--version'],text=True).strip()
     (output/'native-runtime-manifest.json').write_text(json.dumps({'upstream':'0.2.29','hostCommit':lock['nativeHost']['commit'],'control':control['version'],'controlSha256':control['sha256'],'appImageSha256':SHA,'node':version,'python':python,'arch':'x86_64','uiBase':'/app/stratanas/','realEngine':True},indent=2))

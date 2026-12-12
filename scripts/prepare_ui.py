@@ -37,7 +37,7 @@ def prepare(source, native=False):
         replace_once(source/'index.html','<head>','<head><script src="/app/stratanas/fnos/native-prefix.js"></script>')
         replace_once(source/'src/lib/host-token.ts',"url.pathname.startsWith('/api/')","(url.pathname.startsWith('/api/') || url.pathname.startsWith('/app/stratanas/api/'))")
         replace_once(source/'src/main.tsx',"import { StrictMode }", "import { NasFirstVisit } from './components/NasFirstVisit';\nimport { StrictMode }")
-        replace_once(source/'src/main.tsx','<App />','<App /><NasFirstVisit />')
+        replace_once(source/'src/main.tsx','<App />','<NasFirstVisit><App /></NasFirstVisit>')
     # These two settings panels never start or alter the original engine or model servers.
     print('Applied fnOS tutorial and support panels to original Strata Settings')
 

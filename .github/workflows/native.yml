@@ -26,6 +26,10 @@ jobs:
         run: python3 scripts/build_native_runtime.py
       - name: Prepare native package
         run: python3 scripts/build_fpk.py
+      - name: Verify private GNU ABI with actual Intel engine
+        run: |
+          export PYTHONPATH="$PWD/.native-build/runtime/compat:$PWD/.native-build/runtime/control"
+          .native-build/runtime/control/python/bin/python3 tests/native_abi.py
       - name: Verify bundled agent and browser tools
         run: |
           cp -a .native-build/source/app/host/tests .native-build/runtime/host/tests
