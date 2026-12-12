@@ -68,8 +68,8 @@ def main():
     queue=[browser/'chrome/chrome'];seen=set();packages=set()
     # NSS loads its crypto providers through dlopen: ldd(chrome) alone omits them.
     for name in ('libsoftokn3.so','libfreebl3.so','libfreeblpriv3.so','libnssckbi.so'):
-        provider=Path('/usr/lib/x86_64-linux-gnu')/name
-        if not provider.exists():raise FileNotFoundError('Missing NSS provider: '+name)
+        provider=next(Path('/usr/lib/x86_64-linux-gnu').rglob(name),None)
+        if provider is None:raise FileNotFoundError('Missing NSS provider: '+name)
         shutil.copy2(provider,library/name);queue.append(library/name)
     excluded=re.compile(r'^(?:libc\.so|libm\.so|libpthread\.so|libdl\.so|librt\.so|libresolv\.so|ld-linux|linux-vdso)')
     while queue:
@@ -98,6 +98,11 @@ def main():
     old="return json(res, 200, { path: p });"
     assert text.count(old)==1
     index.write_text(text.replace(old,"return json(res, 200, { path: p, isDirectory: statSync(p).isDirectory() });"))
+    app_ui=output/'host/server/app-ui.mjs';text=app_ui.read_text()
+    message="The Strata app itself can't be updated in browser mode. Start Strata from its icon, without --browser, to update it."
+    assert text.count(message)==1
+    text=text.replace(message,'应用本体请通过飞牛应用中心更新；引擎和组件仍可在此更新。').replace("canQuit: mode === 'browser'","canQuit: false")
+    app_ui.write_text(text)
     run('python3',str(ROOT/'scripts/build_gpu_runtime.py'),str(WORK),str(output))
     version=subprocess.check_output([str(output/'node/node'),'--version'],text=True).strip()
     python=subprocess.check_output([str(output/'control/python/bin/python3'),'--version'],text=True).strip()

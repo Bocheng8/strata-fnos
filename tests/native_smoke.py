@@ -41,6 +41,7 @@ assert request('/native/health')[0]==200
 assert json.loads(request('/permissions.json')[1])['authorized'] is False
 assert b'authorize.js' in request()[1]
 assert request('/',headers={'Origin':'https://evil.example','Sec-Fetch-Site':'cross-site'})[0]==403
+assert request('/',headers={'Host':'local-gateway','Origin':'https://nas.example:5666','Sec-Fetch-Site':'same-origin','X-Trim-Userid':'1000','X-Trim-Isadmin':'true'})[0]==200
 ENV['TRIM_DATA_ACCESSIBLE_PATHS']=str(BASE/'models')
 command('configure');setup=ready()
 assert Path(setup['app']['modelsDir']).resolve()==(BASE/'models').resolve(),setup['app']

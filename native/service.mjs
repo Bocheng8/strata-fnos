@@ -63,7 +63,7 @@ async function reload(){
     STRATA_CONTROL_DIR:path.join(runtime,'control'),STRATA_HARNESS_DIR:path.join(runtime,'harness'),STRATA_PACKAGED:'1',STRATA_REAL_ENGINE:'1',STRATA_NO_ACQUIRE:'1',
     STRATA_PORT:String(port),STRATA_BIND:'127.0.0.1',STRATA_SHARE_PORT:String(apiPort),STRATA_UI_MODE:'browser',STRATA_APP_VERSION:'0.2.29',STRATA_EXIT_WITH_PARENT:'1',
     PATH:[path.join(runtime,'node'),path.join(runtime,'control/python/bin'),path.join(runtime,'bin'),process.env.PATH||'/usr/bin:/bin'].join(':'),
-    STRATA_BROWSER_PATH:path.join(runtime,'bin/chromium'),STRATA_BROWSER_LOG:path.join(config.run,'logs/browser.log'),
+    STRATA_BROWSER_PATH:path.join(runtime,'bin/chromium'),STRATA_BROWSER_LOG:path.join(config.run,'logs/browser.log'),STRATA_BROWSER_HEADLESS:'1',
     NODE_ENV:'production',HF_HOME:path.join(config.modelRoot,'.cache/huggingface'),HF_HUB_CACHE:path.join(config.modelRoot,'.cache/huggingface/hub'),MODELSCOPE_CACHE:path.join(config.modelRoot,'.cache/modelscope'),TORCH_HOME:path.join(config.modelRoot,'.cache/torch')};
   delete env.PYTHONHOME;delete env.PYTHONPATH;delete env.STRATA_API_KEY;
   const log=fs.openSync(path.join(config.run,'logs/host.log'),'a',0o600);
@@ -77,9 +77,17 @@ async function reload(){
   fs.writeFileSync(path.join(config.run,'ports.json'),JSON.stringify({host:port,api:apiPort}));
 }
 function trustedRequest(req){
+  const site=req.headers['sec-fetch-site'];
+  if(site==='cross-site'||site==='same-site'||req.headers['x-trim-isadmin']==='false')return false;
   const origin=req.headers.origin;
-  if(origin){try{const h=String(req.headers['x-forwarded-host']||req.headers.host||'').split(',')[0].trim();if(new URL(origin).host!==h)return false;}catch{return false;}}
-  return req.headers['sec-fetch-site']!=='cross-site'&&req.headers['x-trim-isadmin']!=='false';
+  if(origin){try{
+    const h=String(req.headers['x-forwarded-host']||req.headers.host||'').split(',')[0].trim();
+    // fnOS documents identity headers, but does not promise forwarded Host headers.
+    // A browser-controlled same-origin flag plus the gateway admin identity handles
+    // gateways that replace Host. The original launch-token check still applies.
+    if(new URL(origin).host!==h&&!(site==='same-origin'&&/^\d+$/.test(req.headers['x-trim-userid']||'')&&req.headers['x-trim-isadmin']==='true'))return false;
+  }catch{return false;}}
+  return true;
 }
 function upstreamHeaders(req){
   const h={...req.headers,host:`127.0.0.1:${hostPort}`};
