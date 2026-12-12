@@ -83,6 +83,7 @@ def main():
     old="return json(res, 200, { path: p });"
     assert text.count(old)==1
     index.write_text(text.replace(old,"return json(res, 200, { path: p, isDirectory: statSync(p).isDirectory() });"))
+    run('python3',str(ROOT/'scripts/build_gpu_runtime.py'),str(WORK),str(output))
     version=subprocess.check_output([str(output/'node/node'),'--version'],text=True).strip()
     python=subprocess.check_output([str(output/'control/python/bin/python3'),'--version'],text=True).strip()
     (output/'native-runtime-manifest.json').write_text(json.dumps({'upstream':'0.2.29','appImageSha256':SHA,'node':version,'python':python,'arch':'x86_64','uiBase':'/app/stratanas/','realEngine':True},indent=2))

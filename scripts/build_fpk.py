@@ -48,7 +48,7 @@ ctl_stop = true
     if old_wizard.exists(): old_wizard.unlink()
     for name,data in files.items():
         (pack/name).write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
-    for name in ('config.mjs','cli.mjs','service.mjs','setup.sh','main.sh'):
+    for name in ('config.mjs','cli.mjs','service.mjs','gpu.mjs','setup.sh','main.sh'):
         shutil.copy2(ROOT/'native'/name,pack/'app/native'/name)
     shutil.copytree(ROOT/'native/public',pack/'app/public',dirs_exist_ok=True)
     shutil.copytree(ROOT/'ui/public',pack/'app/public/fnos',dirs_exist_ok=True)

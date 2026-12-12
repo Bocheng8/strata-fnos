@@ -12,6 +12,7 @@ def replace_once(path, old, new):
 
 def prepare(source, native=False):
     notice='<p className="small muted fnos-download-notice" role="note">下载模型需要网络环境支持，否则可能导致下载失败。</p>'
+    replace_once(source/'src/components/DownloadsPanel.tsx','return <div className="dl-list">','return <div className="dl-list">'+notice)
     replace_once(source/'src/components/ManagedModelLibrary.tsx','return <div className="managed-models">','return <div className="managed-models">'+notice)
     native_models=source/'src/components/NativeModels.tsx'
     text=native_models.read_text(encoding='utf-8')

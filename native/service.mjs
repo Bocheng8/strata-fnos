@@ -5,6 +5,7 @@ import net from 'node:net';
 import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {PREFIX,allowedModelPath} from './config.mjs';
+import {gpuEnvironment} from './gpu.mjs';
 
 const file=process.argv[2];
 let config=JSON.parse(fs.readFileSync(file,'utf8')), child=null, hostPort=null, permission={}, stopping=false, generation=0;
@@ -57,7 +58,7 @@ async function reload(){
   permission.authorized=true;
   const port=await freePort();const apiPort=await freePort(config.apiPort);
   if(thisGeneration!==generation||stopping)return;
-  const env={...process.env,HOME:home,XDG_DATA_HOME:path.join(home,'.local/share'),XDG_CONFIG_HOME:path.join(home,'.config'),XDG_STATE_HOME:path.join(home,'.local/state'),
+  const env={...process.env,...gpuEnvironment(runtime),HOME:home,XDG_DATA_HOME:path.join(home,'.local/share'),XDG_CONFIG_HOME:path.join(home,'.config'),XDG_STATE_HOME:path.join(home,'.local/state'),
     STRATA_HOME:state,STRATA_MODELS_DIR:config.modelRoot,STRATA_WORKSPACE:path.join(data,'workspace'),STRATA_COMPONENTS_DIR:path.join(home,'.local/share/strata/components'),
     STRATA_CONTROL_DIR:path.join(runtime,'control'),STRATA_HARNESS_DIR:path.join(runtime,'harness'),STRATA_PACKAGED:'1',STRATA_REAL_ENGINE:'1',STRATA_NO_ACQUIRE:'1',
     STRATA_PORT:String(port),STRATA_BIND:'127.0.0.1',STRATA_SHARE_PORT:String(apiPort),STRATA_UI_MODE:'browser',STRATA_APP_VERSION:'0.2.29',STRATA_EXIT_WITH_PARENT:'1',
