@@ -74,3 +74,5 @@ Strata 使用 MIT 许可证，保留于 `LICENSE.upstream`。模型和第三方�
 `vendor/strata-host-0.2.29.tar.gz` 来自上游 v0.2.29，提交 `3f72fa282604d2405e00a73c928c5076bc0c0df0` 的 `app/host`，保留 MIT 许可。`upstream.lock.json` 记录归档校验值，`scripts/prepare_ui.py` 仅向设置页增加本发行的教程和赞赏页面。应用版本号与原版一致为 **0.2.29**。
 
 原生版同时纳入上游主分支 `7db50583baa0cb355bcb156cd51651260c771546` 的 host 修复和官方签名更新源中的 Control **0.1.78**。`upstream.lock.json` 记录源码、Control 和 ABI 验证用官方引擎的 SHA-256；更新源已使用上游内置 Ed25519 公钥核验。应用本体版本仍为 **0.2.29**。
+
+飞牛安装包修订号为 **0.2.29-1**，用于商店识别本次原生更新；Strata 本体仍为 **0.2.29**。

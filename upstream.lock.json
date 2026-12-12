@@ -54,5 +54,6 @@
   "feedVerification": {
     "keyId": "5d1bc23abbeffd0d",
     "checked": "2026-12-12"
-  }
+  },
+  "fnosVersion": "0.2.29-1"
 }

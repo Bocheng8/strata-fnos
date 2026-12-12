@@ -9,4 +9,5 @@ Strata 的飞牛 NAS 原生适配版。运行 Strata 原版界面、Control 与�
 开发者：strata
 发布者：伯承
 应用版本：0.2.29
+飞牛安装包修订：0.2.29-1
 Control：0.1.78

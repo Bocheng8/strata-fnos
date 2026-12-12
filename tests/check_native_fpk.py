@@ -15,7 +15,7 @@ with tarfile.open(ROOT/'stratanas.fpk') as outer:
             for block in iter(lambda:f.read(4*1024*1024),b''):digest.update(block)
         assert digest.hexdigest()==item['sha256'],item['path']
     fields={k.strip():v.strip() for line in outer.extractfile('manifest').read().decode().splitlines() if '=' in line for k,v in [line.split('=',1)]}
-    assert fields['appname']=='stratanas' and fields['version']=='0.2.29'
+    assert fields['appname']=='stratanas' and fields['version']=='0.2.29-1'
     assert fields['maintainer']=='strata' and fields['distributor']=='伯承'
     assert 'install_dep_apps' not in fields
     resources=json.load(outer.extractfile('config/resource'));assert 'docker-project' not in resources
@@ -31,6 +31,9 @@ with tarfile.open(ROOT/'stratanas.fpk') as outer:
                 entry=json.load(app.extractfile(item))['.url']['stratanas.main']
             if item.name.endswith('native-runtime.sha256'):
                 assert app.extractfile(item).read().decode().strip()==(ROOT/'native-runtime.sha256').read_text().strip()
+            if item.name.endswith('public/fnos/guide.json'):
+                guide=app.extractfile(item).read().decode()
+                assert '容器显卡支持' not in guide and '/authorized' not in guide
     assert any(n.endswith('native-runtime.tar.gz') for n in found)
     assert any(n.endswith('native/gpu.mjs') for n in found)
     assert any(n.endswith('fnos/native-prefix.js') for n in found)

@@ -1,0 +1,72 @@
+name: Publish locally signed native package
+on:
+  workflow_dispatch:
+    inputs:
+      upload_ref:
+        description: Temporary branch containing signed package parts
+        required: true
+      package_sha256:
+        description: SHA-256 of the locally signed FPK
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      UPLOAD_REF: ${{ inputs.upload_ref }}
+      PACKAGE_SHA256: ${{ inputs.package_sha256 }}
+      RELEASE_TAG: v0.2.29-fnos.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate transfer reference
+        run: |
+          python3 - <<'PY'
+          import os,re
+          assert re.fullmatch(r'build/native-upload-[0-9a-f]{12}',os.environ['UPLOAD_REF'])
+          assert re.fullmatch(r'[0-9a-f]{64}',os.environ['PACKAGE_SHA256'])
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.upload_ref }}
+          path: payload
+          sparse-checkout: .release-upload
+          persist-credentials: false
+      - name: Assemble unchanged locally signed FPK
+        run: |
+          python3 - <<'PY'
+          import hashlib,os,shutil
+          from pathlib import Path
+          source=Path('payload/.release-upload');parts=sorted(source.glob('stratanas.fpk.part-*'))
+          assert parts
+          digest=hashlib.sha256()
+          with open('stratanas.fpk','wb') as output:
+              for part in parts:
+                  with part.open('rb') as stream:
+                      for block in iter(lambda:stream.read(4*1024*1024),b''):
+                          digest.update(block);output.write(block)
+          assert digest.hexdigest()==os.environ['PACKAGE_SHA256']
+          shutil.copy2(source/'stratanas.fpk.sha256','stratanas.fpk.sha256')
+          shutil.copy2(source/'Strata-native-materials.zip','Strata-native-materials.zip')
+          print('Verified exact signed bytes:',digest.hexdigest())
+          PY
+      - name: Upload and verify release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$RELEASE_TAG" stratanas.fpk stratanas.fpk.sha256 Strata-native-materials.zip --clobber --repo "$GITHUB_REPOSITORY"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > release.json
+          python3 - <<'PY'
+          import json,os
+          release=json.load(open('release.json'));asset=next(a for a in release['assets'] if a['name']=='stratanas.fpk')
+          assert asset['digest']=='sha256:'+os.environ['PACKAGE_SHA256']
+          assert asset['size']==os.path.getsize('stratanas.fpk')
+          PY
+          gh release edit "$RELEASE_TAG" --draft=false --latest --notes-file release-notes-native.md --title "Strata 0.2.29 飞牛原生版（0.2.29-1）" --repo "$GITHUB_REPOSITORY"
+      - name: Remove temporary transfer branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$UPLOAD_REF"

@@ -12,7 +12,7 @@ def prepare():
     for path in ('cmd','config','app/native','app/public','app/ui/images'):
         (pack/path).mkdir(parents=True, exist_ok=True)
     manifest = '''appname = stratanas
-version = 0.2.29
+version = 0.2.29-1
 display_name = Strata
 desc = <p>Strata 桌面版的飞牛 NAS 适配。原生运行上游官方 Strata 引擎与界面，无需 Docker，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文轮播教程，设置中可重新查看教程。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
 changelog = <p>基于官方 Strata 0.2.29，增加飞牛 iframe 桌面入口、授权模型目录、原版 API、显卡检测；原生离线运行环境替代容器安装，修复安装阶段创建项目失败。</p>
@@ -52,6 +52,7 @@ ctl_stop = true
         shutil.copy2(ROOT/'native'/name,pack/'app/native'/name)
     shutil.copytree(ROOT/'native/public',pack/'app/public',dirs_exist_ok=True)
     shutil.copytree(ROOT/'ui/public',pack/'app/public/fnos',dirs_exist_ok=True)
+    shutil.copy2(ROOT/'native/guide.json',pack/'app/public/fnos/guide.json')
     for name in ('experience.js','fnos-sdk.js'):
         shutil.copy2(ROOT/'viewer'/name,pack/'app/public'/name)
     shutil.copy2(ROOT/'viewer/fnos-sdk.js',pack/'app/public/fnos/fnos-sdk.js')
