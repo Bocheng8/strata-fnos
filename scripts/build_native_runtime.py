@@ -73,12 +73,16 @@ def main():
         if doc.exists():shutil.copy2(doc,licenses/(package.replace(':','_')+'.copyright'))
     (output/'bin').mkdir(exist_ok=True)
     wrapper=output/'bin/chromium'
-    wrapper.write_text('#!/bin/sh\nset -eu\nbase=$(CDPATH= cd -- "$(dirname -- "$0")/../browser" && pwd)\nexport LD_LIBRARY_PATH="$base/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\nexec "$base/chrome/chrome" "$@"\n')
+    wrapper.write_text('#!/bin/sh\nset -eu\nbase=$(CDPATH= cd -- "$(dirname -- "$0")/../browser" && pwd)\nexport LD_LIBRARY_PATH="$base/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\nif [ -n "${STRATA_BROWSER_LOG:-}" ]; then exec 2>>"$STRATA_BROWSER_LOG"; fi\nexec "$base/chrome/chrome" --disable-dev-shm-usage "$@"\n')
     wrapper.chmod(0o755)
     probe=output/'host/server/agent/browser-probe.mjs'
     text=probe.read_text();anchor='  const hit = browserCandidates(platform, env).find(c => exists(c.path));'
     assert text.count(anchor)==1
     probe.write_text(text.replace(anchor,"  const explicit=env.STRATA_BROWSER_PATH && exists(env.STRATA_BROWSER_PATH) ? {name:'Chromium',path:env.STRATA_BROWSER_PATH} : null;\n  const hit = explicit || browserCandidates(platform, env).find(c => exists(c.path));"))
+    index=output/'host/server/index.mjs';text=index.read_text()
+    old="return json(res, 200, { path: p });"
+    assert text.count(old)==1
+    index.write_text(text.replace(old,"return json(res, 200, { path: p, isDirectory: statSync(p).isDirectory() });"))
     version=subprocess.check_output([str(output/'node/node'),'--version'],text=True).strip()
     python=subprocess.check_output([str(output/'control/python/bin/python3'),'--version'],text=True).strip()
     (output/'native-runtime-manifest.json').write_text(json.dumps({'upstream':'0.2.29','appImageSha256':SHA,'node':version,'python':python,'arch':'x86_64','uiBase':'/app/stratanas/','realEngine':True},indent=2))

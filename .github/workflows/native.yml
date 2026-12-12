@@ -22,26 +22,33 @@ jobs:
         with:
           python-version: '3.12'
       - name: Assemble original runtime and native frontend
+        id: runtime
         run: python3 scripts/build_native_runtime.py
       - name: Prepare native package
         run: python3 scripts/build_fpk.py
       - name: Verify bundled agent and browser tools
         run: |
           cp -a .native-build/source/app/host/tests .native-build/runtime/host/tests
+          cp -a .native-build/source/app/host/src .native-build/runtime/host/src
           export STRATA_HARNESS_DIR="$PWD/.native-build/runtime/harness"
           export STRATA_BROWSER_PATH="$PWD/.native-build/runtime/bin/chromium"
           export PATH="$PWD/.native-build/runtime/node:$PWD/.native-build/runtime/control/python/bin:$PWD/.native-build/runtime/bin:$PATH"
           mkdir -p evidence
+          export STRATA_BROWSER_LOG="$PWD/evidence/browser.log"
           set -o pipefail
           node --test --test-name-pattern='A01/A02|A03|A04|A05|leftover' .native-build/runtime/host/tests/agent-bridge.test.mjs | tee evidence/agent-tools.txt
           node --test .native-build/runtime/host/tests/visual-browser.test.mjs | tee evidence/browser-tools.txt
       - name: Verify native lifecycle, authorization and API
+        id: lifecycle
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
         run: python3 tests/native_smoke.py
       - name: Install browser test runtime
+        if: ${{ !cancelled() && steps.lifecycle.outcome == 'success' }}
         run: |
           npm install --prefix .ci-tools --no-audit --no-fund playwright@1.63.0
           .ci-tools/node_modules/.bin/playwright install --with-deps chromium
       - name: Verify original UI inside native gateway
+        if: ${{ !cancelled() && steps.lifecycle.outcome == 'success' }}
         run: node tests/native_ui.cjs
       - uses: actions/upload-artifact@v4
         if: always()

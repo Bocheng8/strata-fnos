@@ -6,25 +6,25 @@
 
 ## 实现和版本
 
-基于官方 Strata **0.2.29 Linux x86_64 AppImage**。Docker 构建时下载官方文件，使用 `upstream.lock.json` 中的 SHA-256 校验。保留官方桌面程序、Node host、Control、推理引擎安装机制及 API；使用同版本源码重新构建前端，仅在设置中添加使用教程和赞赏支持页面；桌面会话由 Xvfb、x11vnc、noVNC 承载。
+基于官方 Strata **0.2.29 Linux x86_64**，使用上游发布文件和同版本前端源码的 SHA-256 校验。飞牛安装包原生运行 Node host、Control（内含 Python）和 Harness，界面由原版 React 前端在飞牛 iframe 中呈现。无需 Docker、Python 套件、X11 或 VNC，不会在安装时拉取容器镜像。独立 Docker 部署仍单独保留，与飞牛安装包无关。
 
-聊天、模型管理、设置、Serving 和文件选择都在原版桌面程序中运行。文件选择器看到的模型库是用户授权目录对应的 `/models` 和 `/authorized/`，工作区为 `/data/workspace`。NVIDIA 的 CUDA 运行库、AMD 的 HIP 运行库、Intel 的 oneAPI 运行库随上游选定的引擎下载。自动识别覆盖上游支持的 Linux 显卡，不声称支持上游尚不支持的每一张卡。
+保留上游聊天、模型管理、Serving、工具和引擎下载机制。补充 NAS 所需的文件夹授权、网关路径适配、首次使用教程和设置页面。原版浏览器工具所需的 Chromium 及用户态共享库也随包提供，不依赖 NAS 另装浏览器。应用自身通过飞牛应用中心更新；引擎和组件继续使用原版更新机制。Windows 的托盘、开机启动及打开资源管理器等操作需要使用飞牛对应的应用管理和文件管理方式。
 
-模型和硬件支持以[上游能力说明](https://github.com/Niko1221/Strata/blob/main/docs/CAPABILITIES.md)为准，容器不能让不支持的显卡或模型变为受支持。
+显卡检测与推理支持以[上游能力说明](https://github.com/Niko1221/Strata/blob/main/docs/CAPABILITIES.md)为准。NVIDIA、AMD、Intel 均需要 NAS 内核已安装兼容的硬件驱动；应用不会替换 NAS 内核驱动。匹配的引擎与计算运行库由上游机制按需安装，不会把不支持的显卡变为受支持。
 
 ## 飞牛安装
 
-从本仓库 Releases 下载 `.fpk`，在应用中心手动安装。需要 fnOS 1.2.1102 或以上、Docker、Python 3.12、x86_64 设备。ARM 不在此版范围内，上游目前未提供 ARM Linux 桌面安装包。
+下载 Releases 中标有“原生版”的 `.fpk`，在应用中心手动安装。需要 fnOS 1.2.1102 或以上及 x86_64 设备。上游当前未提供对应的 ARM Linux 运行环境，本版不宣称支持 ARM。
 
-应用中心一键安装，不额外要求选择显卡或填写端口。自动检测识别 NVIDIA、AMD `/dev/kfd`、其他 `/dev/dri` 设备；Intel 用户态 compute / Level Zero 依赖按检测结果自动下载到容器。NVIDIA 需要 NAS 已正确配置 NVIDIA Container Toolkit；AMD/Intel 仍需对应的上游驱动运行环境。安装后从飞牛桌面打开 Strata，即在当前 NAS 标签页的小窗口内运行。
+安装后从飞牛桌面打开 Strata，即在当前 NAS 标签页的小窗口中访问。首次打开点击“打开飞牛授权设置”，授权存放模型的目录并赋予读写权限，保存后应用自动进入。默认使用首个授权目录；其他授权目录可以在模型存储设置中指定。模型下载、相关缓存和已有模型读取均使用授权目录。若系统授权尚未生效，请在应用中心停止后重新启动。
 
-首次打开时点击“授权模型文件夹”，在飞牛应用设置中授权可读写的目录并保存。应用只将系统下发的 `TRIM_DATA_ACCESSIBLE_PATHS` 挂载为模型库，不映射其他 NAS 目录。第一个授权目录作为默认模型库，其他授权目录可在原版文件选择器中浏览。更改或撤销授权后保存设置，应用将重新创建容器以更新挂载；若平台提示需要重启，请在应用中心停止后重新启动。
+`stratanas-data` 保存工作区、聊天、设置及下载的引擎；模型保存在独立授权目录，不随应用卸载删除。应用不递归修改授权目录权限，也不自动移动或删除已有模型。撤销所有目录授权后会停止模型服务并显示授权提示。原容器版本的 `/models` 符号链接会改为真实授权路径，配置迁移前保留备份。
 
-`stratanas-data` 共享目录保存工作区、聊天、设置及下载的引擎；模型保存在用户授权的独立目录，不随应用卸载删除。应用不递归修改授权目录的所有者和权限，不自动移动或删除已有模型。首次拉取容器和展开桌面程序需要额外磁盘空间，下载大模型前请按上游要求检查内存、显存和磁盘。
+安装所需的 Node、Python、Control、Harness、前端和工具浏览器已离线打包。安装阶段只校验并展开本地文件，不请求镜像仓库，不运行 pip，不安装或改动系统软件包。首次展开运行环境需要临时空间，模型下载另需相应磁盘、内存和显存。请勿以安装进度 100% 作为模型已下载或能推理的依据。
 
-飞牛桌面通过 `/app/stratanas/` 统一网关访问，使用系统 NAS 登录；不开放独立的桌面网页端口。容器主要进程以非 root 用户运行。
+飞牛桌面通过 `/app/stratanas/` Unix socket 统一网关访问，使用 NAS 登录；不开放额外桌面端口。应用以独立包用户运行，通过 `video` 和 `render` 附加组访问已有 GPU 设备。
 
-首次打开提供带真实截图的轮播使用教程，可逐步查看、跳过或关闭；在“设置 → 使用教程”中随时重新查看。赞赏位于“设置 → 赞赏支持”，完全自愿。教程图片和二维码随镜像离线提供。
+首次使用提供截图轮播教程，可跳过、完成或关闭，之后不会每次弹出；设置中可重新查看。赞赏完全自愿，不影响功能，位于“设置 → 赞赏支持”。教程图片和二维码随包离线提供。
 
 ## NAS API
 
@@ -37,7 +37,7 @@ curl http://NAS-IP:8787/v1/models \
 
 OpenAI 客户端 Base URL：`http://NAS-IP:8787/v1`。支持 `POST /v1/chat/completions`、`POST /v1/responses` 和 Anthropic `POST /v1/messages`，具体模型能力由上游决定。未加载模型时列表为空，不能据此宣称推理已经测试通过。
 
-API 端口只提供推理接口，不提供桌面管理接口。不要把桌面本地 host 端口、VNC 端口或 websocket 端口映射到公网。内部默认占用 47831、5907、6087，安装时 API 端口不能与它们相同。
+API 端口只提供带密钥的推理接口。管理 host 仅监听动态分配的回环端口，经 Unix socket 供飞牛网关访问。
 
 ## 普通 Docker 部署
 
@@ -56,12 +56,16 @@ NVIDIA 使用 `docker compose -f docker-compose.yml -f docker-compose.nvidia.yml
 
 ## 构建和验证
 
+Linux 构建：
+
 ```sh
-docker build -t strata-fnos .
-python scripts/build_fpk.py --fnpack PATH_TO_FNPACK
+python3 scripts/build_native_runtime.py
+python3 scripts/build_fpk.py --fnpack PATH_TO_FNPACK
 ```
 
-签名需要在本机传入 `--key` 与 `--cert`，私钥不得提交仓库。GitHub Actions 验证真实官方桌面程序的 host 启动、网关页面、VNC websocket 握手、API Key 拒绝/接受与重启持久化，并保存桌面截图和日志。GPU 推理性能、真实 NAS 安装和全部桌面功能需要对应设备实测，不用无 GPU CI 的结果替代。
+`native-runtime.tar.gz` 保留 Linux 可执行权限，支持在 Windows 本地使用 fnpack 打包签名。签名传入 `--key` 和 `--cert`，私钥不得提交仓库或 CI。`native.yml` 在 Linux 非 root 用户下验证原生生命周期、授权与撤销、真实 host、原版 API 密钥校验、重启持久化、真实 Harness 的聊天与工具执行路径，以及原版浏览器工具和桌面/手机界面。模型回复使用测试工作端验证通信流程，不代表真实显卡推理质量；真实 fnOS 安装与显卡推理仍需实机验证。
+
+独立 Docker 镜像通过手动触发 `release.yml` 构建，不参与原生 FPK 的安装或启动。
 
 Strata 使用 MIT 许可证，保留于 `LICENSE.upstream`。模型和第三方组件遵循各自许可证。
 

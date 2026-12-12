@@ -27,6 +27,10 @@ def prepare(source, native=False):
     shutil.copy2(ROOT/'ui/NasPages.css',source/'src/components/NasPages.css')
     shutil.copytree(ROOT/'ui/public',source/'public/fnos',dirs_exist_ok=True)
     if native:
+        shutil.copy2(ROOT/'viewer/fnos-sdk.js',source/'public/fnos/fnos-sdk.js')
+        shutil.copy2(ROOT/'ui/NasFileActions.ts',source/'src/lib/NasFileActions.ts')
+        replace_once(source/'src/lib/deliverables.ts',"import { api }", "import { nasOpenFile } from './NasFileActions';\nimport { api }")
+        replace_once(source/'src/lib/deliverables.ts',"=> api.post('/api/files/open', { sessionId, path, how })", "=> nasOpenFile(sessionId,path,how)")
         shutil.copy2(ROOT/'ui/NativePrefix.js',source/'public/fnos/native-prefix.js')
         shutil.copy2(ROOT/'ui/NasFirstVisit.tsx',source/'src/components/NasFirstVisit.tsx')
         replace_once(source/'index.html','<head>','<head><script src="/app/stratanas/fnos/native-prefix.js"></script>')
