@@ -11,6 +11,13 @@ def replace_once(path, old, new):
     path.write_text(text.replace(old,new),encoding='utf-8')
 
 def prepare(source, native=False):
+    notice='<p className="small muted fnos-download-notice" role="note">下载模型需要网络环境支持，否则可能导致下载失败。</p>'
+    replace_once(source/'src/components/ManagedModelLibrary.tsx','return <div className="managed-models">','return <div className="managed-models">'+notice)
+    native_models=source/'src/components/NativeModels.tsx'
+    text=native_models.read_text(encoding='utf-8')
+    marker='    return <Screen plainHeader'
+    start=text.index(marker);end=text.index('>\n',start)+2
+    native_models.write_text(text[:end]+notice+'\n'+text[end:],encoding='utf-8')
     settings=source/'src/screens/Settings.tsx'
     replace_once(settings,"import { tr }", "import { NasPage } from '../components/NasPages';\nimport { tr }")
     replace_once(settings,"{ name: 'About', icon: 'info', sections:","{ name: '使用教程', icon: 'info', sections: [] }, { name: '赞赏支持', icon: 'info', sections: [] }, { name: 'About', icon: 'info', sections:")

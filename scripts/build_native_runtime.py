@@ -4,6 +4,8 @@ import json
 import shutil
 import subprocess
 import tarfile
+import os
+import re
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -42,6 +44,41 @@ def main():
     run('npm','run','typecheck',cwd=host)
     run('npm','run','build','--','--base=/app/stratanas/',cwd=host)
     shutil.copytree(host/'dist',output/'host/dist',dirs_exist_ok=True)
+    # The Windows desktop finds the user's Chrome/Edge. A NAS normally has neither,
+    # so ship a private Chromium for the original browser/agent tools as well.
+    browser_cache=WORK/'browsers'
+    subprocess.run(['node',str(host/'node_modules/playwright-core/cli.js'),'install','chromium','--no-shell'],
+                   env={**os.environ,'PLAYWRIGHT_BROWSERS_PATH':str(browser_cache)},check=True)
+    chrome=next(p for p in browser_cache.rglob('chrome') if p.is_file() and p.parent.name=='chrome-linux64')
+    browser=output/'browser'
+    shutil.copytree(chrome.parent,browser/'chrome',symlinks=True,dirs_exist_ok=True)
+    library=browser/'lib';library.mkdir(parents=True,exist_ok=True)
+    # Keep glibc and its loader from fnOS. Copy other linked libraries privately,
+    # recursively, from the Ubuntu 22.04 build baseline (glibc 2.35).
+    queue=[browser/'chrome/chrome'];seen=set();packages=set()
+    excluded=re.compile(r'^(?:libc\.so|libm\.so|libpthread\.so|libdl\.so|librt\.so|libresolv\.so|ld-linux|linux-vdso)')
+    while queue:
+        binary=queue.pop()
+        listing=subprocess.run(['ldd',str(binary)],capture_output=True,text=True).stdout
+        if 'not found' in listing:raise RuntimeError('Missing browser libraries: '+listing)
+        for raw in re.findall(r'=>\s+(/\S+)',listing):
+            dependency=Path(raw)
+            if dependency.name in seen or excluded.match(dependency.name):continue
+            seen.add(dependency.name);shutil.copy2(dependency,library/dependency.name);queue.append(dependency)
+            owner=subprocess.run(['dpkg-query','-S',str(dependency)],capture_output=True,text=True).stdout.split(': ')[0]
+            if owner:packages.add(owner)
+    licenses=browser/'licenses';licenses.mkdir(exist_ok=True)
+    for package in packages:
+        doc=Path('/usr/share/doc')/package.split(':')[0]/'copyright'
+        if doc.exists():shutil.copy2(doc,licenses/(package.replace(':','_')+'.copyright'))
+    (output/'bin').mkdir(exist_ok=True)
+    wrapper=output/'bin/chromium'
+    wrapper.write_text('#!/bin/sh\nset -eu\nbase=$(CDPATH= cd -- "$(dirname -- "$0")/../browser" && pwd)\nexport LD_LIBRARY_PATH="$base/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\nexec "$base/chrome/chrome" "$@"\n')
+    wrapper.chmod(0o755)
+    probe=output/'host/server/agent/browser-probe.mjs'
+    text=probe.read_text();anchor='  const hit = browserCandidates(platform, env).find(c => exists(c.path));'
+    assert text.count(anchor)==1
+    probe.write_text(text.replace(anchor,"  const explicit=env.STRATA_BROWSER_PATH && exists(env.STRATA_BROWSER_PATH) ? {name:'Chromium',path:env.STRATA_BROWSER_PATH} : null;\n  const hit = explicit || browserCandidates(platform, env).find(c => exists(c.path));"))
     version=subprocess.check_output([str(output/'node/node'),'--version'],text=True).strip()
     python=subprocess.check_output([str(output/'control/python/bin/python3'),'--version'],text=True).strip()
     (output/'native-runtime-manifest.json').write_text(json.dumps({'upstream':'0.2.29','appImageSha256':SHA,'node':version,'python':python,'arch':'x86_64','uiBase':'/app/stratanas/','realEngine':True},indent=2))

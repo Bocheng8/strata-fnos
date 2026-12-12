@@ -48,7 +48,7 @@ assert setup['app']['version']=='0.2.29'
 page=request()[1];token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
 assert b'/app/stratanas/assets/' in page and b'native-prefix.js' in page
 h={'x-strata-token':token,'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'}
-assert request('/api/serving','PATCH',{'generateKey':True})[0]==403,'Host launch token guard was bypassed'
+assert request('/api/serving','PATCH',{'generateKey':True},{'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'})[0]==403,'Host launch token guard was bypassed'
 assert request('/api/serving','PATCH',{'generateKey':True},h)[0]==200
 assert request('/api/storage/models-directory','POST',{'directory':str(BASE/'unauthorized')},h)[0]==403
 assert request('/api/serving/share','POST',{'enabled':True},h)[0]==200

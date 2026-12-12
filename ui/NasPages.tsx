@@ -16,7 +16,7 @@ export function NasPage({page,onClose}:{page:'tutorial'|'support';onClose?:()=>v
     return()=>controller.abort();
   },[page]);
   if(page==='support')return <section className="fnos-page">
-    <h2>赞赏支持</h2><p className="fnos-muted">如果这个飞牛适配对你有帮助，欢迎自愿赞赏，或交流建议与合作。</p>
+    <h2>赞赏支持</h2><p className="fnos-muted">你的一份肯定是我不断更新的动力</p><p className="fnos-muted">如果这个飞牛适配对你有帮助，欢迎自愿赞赏，或交流建议与合作。</p>
     <div className="fnos-support-grid">{[
       ['wechat','微信赞赏','每一份支持，都是继续维护的动力。'],
       ['alipay','支付宝赞赏','感谢你的支持与陪伴。'],
