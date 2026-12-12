@@ -73,7 +73,7 @@ jobs:
           python3 - <<'PY'
           import json
           from pathlib import Path
-          Path('release-patch.json').write_text(json.dumps({'draft':False,'make_latest':'true','name':'Strata 0.2.29 飞牛原生版（0.2.29-1）','body':Path('release-notes-native.md').read_text()}))
+          Path('release-patch.json').write_text(json.dumps({'tag_name':'v0.2.29-fnos.2','draft':False,'make_latest':'true','name':'Strata 0.2.29 飞牛原生版（0.2.29-1）','body':Path('release-notes-native.md').read_text()}))
           PY
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --input release-patch.json
       - name: Remove temporary transfer branch

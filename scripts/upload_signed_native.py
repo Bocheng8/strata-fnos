@@ -20,7 +20,10 @@ files = ['stratanas.fpk', 'stratanas.fpk.sha256', 'Strata-native-materials.zip']
 for filename in files:
     path = Path(filename)
     with path.open('rb') as stream:
-        digest = 'sha256:' + hashlib.file_digest(stream, 'sha256').hexdigest()
+        checksum = hashlib.sha256()
+        for block in iter(lambda: stream.read(4194304), b''):
+            checksum.update(block)
+        digest = 'sha256:' + checksum.hexdigest()
     if filename == 'stratanas.fpk':
         assert digest == 'sha256:' + os.environ['PACKAGE_SHA256']
     existing = next((a for a in release['assets'] if a['name'] == filename), None)
@@ -29,9 +32,13 @@ for filename in files:
         continue
     if existing:
         subprocess.run(['gh', 'api', '--method', 'DELETE', f"repos/{repo}/releases/assets/{existing['id']}"], check=True)
-    uploaded = gh_json('--method', 'POST',
-                       f'https://uploads.github.com/repos/{repo}/releases/{release_id}/assets?name={filename}',
-                       '--header', 'Content-Type: application/octet-stream', '--input', filename)
+    uploaded = json.loads(subprocess.check_output([
+        'curl', '--fail-with-body', '--silent', '--show-error',
+        '--header', '@-',
+        '--header', 'Content-Type: application/octet-stream',
+        '--data-binary', '@' + filename,
+        f'https://uploads.github.com/repos/{repo}/releases/{release_id}/assets?name={filename}'
+    ], input=("Authorization: Bearer " + os.environ["GH_TOKEN"] + "\n").encode()))
     assert uploaded['state'] == 'uploaded'
     assert uploaded['size'] == path.stat().st_size
     assert uploaded['digest'] == digest
