@@ -1,0 +1,45 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+const {chromium}=require('../.ci-tools/node_modules/playwright');
+const base=path.resolve('evidence/native'),env=JSON.parse(fs.readFileSync(base+'/env.json'));
+// Test-only HTTP bridge emulates fnOS forwarding to app.sock. No desktop/VNC/container involved.
+const server=http.createServer((req,res)=>{
+  const r=http.request({socketPath:env.TRIM_APPDEST+'/app.sock',path:req.url,method:req.method,headers:req.headers},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});
+  req.pipe(r);r.on('error',e=>{res.writeHead(502);res.end(String(e));});res.on('close',()=>r.destroy());
+});
+(async()=>{
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const url=`http://127.0.0.1:${server.address().port}/app/stratanas/`;
+  const browser=await chromium.launch({headless:true});
+  try{
+    const context=await browser.newContext({viewport:{width:1920,height:1080},locale:'zh-CN'}),page=await context.newPage();
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(url,{waitUntil:'domcontentloaded'});
+    const first=page.locator('.fnos-first-visit');await first.waitFor();
+    await first.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();
+    await first.locator('img').evaluate(i=>i.decode());
+    await first.getByRole('button',{name:'跳过教程'}).click();
+    await page.reload();await first.waitFor({state:'detached'});
+    for(let i=0;i<4;i++){
+      const skip=page.getByRole('button',{name:/Go straight to the app|直接进入应用|Continue without an engine|不安装引擎[，,]?继续|不使用引擎继续/}).first();
+      try{await skip.waitFor({state:'visible',timeout:15000});}catch{break;}
+      await skip.click();await page.waitForTimeout(600);
+      if(!await page.locator('.setupmodal').isVisible())break;
+    }
+    await page.locator('.setupmodal').waitFor({state:'hidden',timeout:30000});
+    fs.mkdirSync('evidence/native-ui',{recursive:true});
+    for(const route of ['chat','models','serving','monitor','settings']){
+      await page.goto(url+'#/'+route);await page.waitForTimeout(1500);
+      await page.screenshot({path:`evidence/native-ui/${route}.jpg`,type:'jpeg',quality:92});
+    }
+    await page.getByRole('tab',{name:'使用教程',exact:true}).click();
+    const guide=page.locator('.fnos-guide');await guide.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();
+    await guide.getByRole('button',{name:'下一步',exact:true}).click();await guide.getByRole('heading',{name:'先授权模型文件夹'}).waitFor();
+    await page.getByRole('tab',{name:'赞赏支持',exact:true}).click();
+    const sizes=await page.locator('.fnos-support-card img').evaluateAll(async a=>{await Promise.all(a.map(i=>i.decode()));return a.map(i=>[i.naturalWidth,i.getBoundingClientRect().height]);});
+    assert.equal(sizes.length,3);assert.ok(sizes.every(s=>s[0]>0&&Math.abs(s[1]-sizes[0][1])<1));
+    await page.setViewportSize({width:390,height:844});await page.goto(url+'#/chat');await page.waitForTimeout(1500);
+    await page.screenshot({path:'evidence/native-ui/mobile.jpg'});
+    assert.equal(errors.length,0,errors.join('\n'));
+    console.log('PASS: native original React UI, prefix assets/API/token, tutorial persistence, settings, QR alignment, desktop and phone viewport');
+  }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

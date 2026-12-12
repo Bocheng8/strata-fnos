@@ -1,0 +1,75 @@
+"""Exercise the actual Linux runtime as an unprivileged fnOS package user."""
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+
+ROOT=Path(__file__).resolve().parents[1]
+BASE=ROOT/'evidence/native';BASE.mkdir(parents=True,exist_ok=True)
+APP=ROOT/'pack-native/app'
+for n in ('etc','var','data','models','unauthorized'):(BASE/n).mkdir(exist_ok=True)
+ENV={**os.environ,'TRIM_APPDEST':str(APP),'TRIM_PKGETC':str(BASE/'etc'),'TRIM_PKGVAR':str(BASE/'var'),'TRIM_DATA_SHARE_PATHS':str(BASE/'data'),'TRIM_DATA_ACCESSIBLE_PATHS':''}
+def command(action,env=ENV):
+    script=APP/'native'/('setup.sh' if action=='setup' else 'main.sh')
+    return subprocess.run(['/bin/sh',str(script)]+([] if action=='setup' else [action]),env=env,check=True)
+class UnixConnection(http.client.HTTPConnection):
+    def connect(self):
+        import socket
+        self.sock=socket.socket(socket.AF_UNIX);self.sock.settimeout(15);self.sock.connect(str(APP/'app.sock'))
+def request(route='/',method='GET',body=None,headers=None):
+    c=UnixConnection('localhost');h={'Host':'nas.test',**(headers or {})}
+    if body is not None:body=json.dumps(body);h['Content-Type']='application/json'
+    c.request(method,'/app/stratanas'+route,body,h);r=c.getresponse();data=r.read();status=r.status;c.close();return status,data
+def ready():
+    for _ in range(120):
+        status,body=request('/api/setup')
+        try:
+            parsed=json.loads(body)
+            if status==200 and 'app' in parsed:return parsed
+        except ValueError:pass
+        time.sleep(1)
+    raise AssertionError('Original host did not start; inspect evidence/native/var/logs/host.log')
+
+assert os.getuid()!=0,'Lifecycle tests must not run as root'
+assert 'docker-project' not in json.loads((ROOT/'pack-native/config/resource').read_text())
+assert 'install_dep_apps' not in (ROOT/'pack-native/manifest').read_text()
+start=time.monotonic();command('setup');command('start');assert time.monotonic()-start<60,'Offline install/start exceeded 60 seconds'
+assert request('/native/health')[0]==200
+assert json.loads(request('/permissions.json')[1])['authorized'] is False
+assert b'authorize.js' in request()[1]
+assert request('/',headers={'Origin':'https://evil.example','Sec-Fetch-Site':'cross-site'})[0]==403
+ENV['TRIM_DATA_ACCESSIBLE_PATHS']=str(BASE/'models')
+command('configure');setup=ready()
+assert Path(setup['app']['modelsDir']).resolve()==(BASE/'models').resolve(),setup['app']
+assert setup['app']['version']=='0.2.29'
+page=request()[1];token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
+assert b'/app/stratanas/assets/' in page and b'native-prefix.js' in page
+h={'x-strata-token':token,'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'}
+assert request('/api/serving','PATCH',{'generateKey':True})[0]==403,'Host launch token guard was bypassed'
+assert request('/api/serving','PATCH',{'generateKey':True},h)[0]==200
+assert request('/api/storage/models-directory','POST',{'directory':str(BASE/'unauthorized')},h)[0]==403
+assert request('/api/serving/share','POST',{'enabled':True},h)[0]==200
+ports=json.loads((BASE/'var/ports.json').read_text());state=json.loads((BASE/'data/state/data/state.json').read_text());key=state['serving']['apiKey']
+time.sleep(1)
+def api(headers):
+    c=http.client.HTTPConnection('127.0.0.1',ports['api'],timeout=10);c.request('GET','/v1/models',headers=headers);r=c.getresponse();body=r.read();return r.status,body
+assert api({})[0]==401
+status,body=api({'Authorization':'Bearer '+key});assert status==200 and json.loads(body)['object']=='list'
+assert (BASE/'data/state/models').resolve()==(BASE/'models').resolve()
+(BASE/'models/.native-test').write_text('retained')
+command('stop');command('start');ready();command('status')
+assert json.loads((BASE/'data/state/data/state.json').read_text())['serving']['apiKey']==key
+assert (BASE/'models/.native-test').read_text()=='retained'
+# Revoking authorization stops the host, without deleting authorized files or requesting a download.
+ENV['TRIM_DATA_ACCESSIBLE_PATHS']='';command('configure')
+for _ in range(100):
+    if not json.loads(request('/permissions.json')[1]).get('authorized'):break
+    time.sleep(.1)
+assert not json.loads(request('/permissions.json')[1]).get('authorized')
+assert (BASE/'models/.native-test').read_text()=='retained'
+ENV['TRIM_DATA_ACCESSIBLE_PATHS']=str(BASE/'models');command('configure');ready()
+(BASE/'env.json').write_text(json.dumps(ENV))
+print('PASS: native offline install/start/stop/restart, real host, authorization/revocation, original API authentication and persistence')

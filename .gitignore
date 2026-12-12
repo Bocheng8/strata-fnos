@@ -16,5 +16,9 @@ __pycache__/
 *.pyc
 .ci-tools/
 evidence/
+.native-build/
+pack-native/
+native-runtime.tar.gz
+native-runtime.sha256
 
 审核资料/*.zip

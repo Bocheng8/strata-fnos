@@ -1,4 +1,4 @@
-"""Create an fnOS Docker application around the unmodified official Strata desktop."""
+"""Create an offline native fnOS application; no container runtime is required."""
 import argparse
 import json
 from pathlib import Path
@@ -8,21 +8,20 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 
 def prepare():
-    pack = ROOT/'pack'
-    for path in ('cmd','config','wizard','app/docker','app/ui/images'):
+    pack = ROOT/'pack-native'
+    for path in ('cmd','config','app/native','app/public','app/ui/images'):
         (pack/path).mkdir(parents=True, exist_ok=True)
     manifest = '''appname = stratanas
 version = 0.2.29
 display_name = Strata
-desc = <p>Strata 桌面版的飞牛 NAS 适配。运行上游官方 Linux 桌面程序，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文轮播教程，设置中可重新查看教程。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
-changelog = <p>基于官方 Strata 0.2.29，增加飞牛 iframe 桌面入口、授权模型目录、原版 API、自动显卡设备映射。</p>
+desc = <p>Strata 桌面版的飞牛 NAS 适配。原生运行上游官方 Strata 引擎与界面，无需 Docker，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文轮播教程，设置中可重新查看教程。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
+changelog = <p>基于官方 Strata 0.2.29，增加飞牛 iframe 桌面入口、授权模型目录、原版 API、显卡检测；原生离线运行环境替代容器安装，修复安装阶段创建项目失败。</p>
 platform = x86
 source = thirdparty
 maintainer = strata
 distributor = 伯承
 desktop_uidir = ui
 desktop_applaunchname = stratanas.main
-install_dep_apps = docker,python312
 os_min_version = 1.2.1102
 disable_authorization_path = false
 micro_app = true
@@ -32,48 +31,32 @@ ctl_stop = true
     (pack/'manifest').write_bytes(manifest.encode())
     for name in ('install_init','upgrade_init','upgrade_callback','uninstall_init','uninstall_callback','config_init','config_callback'):
         (pack/'cmd'/name).write_bytes(b'#!/bin/bash\nexit 0\n')
-    callback = '''#!/bin/bash
-set -eu
-export PATH=/var/apps/python312/target/bin:$PATH
-python3 "$TRIM_APPDEST/configure_nas.py"
-'''
-    (pack/'cmd/install_callback').write_bytes(callback.encode())
-    configuration_callback=callback+'''
-if ! docker compose --project-name stratanas --project-directory "$TRIM_APPDEST/docker" up -d --force-recreate; then
-  printf '%s\n' '模型目录授权已保存，但容器配置未应用；请在应用中心停止后重新启动 Strata。' > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
-  exit 1
-fi
-'''
-    (pack/'cmd/config_callback').write_bytes(configuration_callback.encode())
-    (pack/'cmd/upgrade_callback').write_bytes(callback.encode())
-    main = '''#!/bin/bash
-set -u
-case "${1:-}" in
-start|stop) exit 0 ;;
-status)
-  if docker inspect stratanas-desktop 2>/dev/null | grep -q '"Status": "running"'; then exit 0; fi
-  curl --silent --fail --max-time 4 --unix-socket "$TRIM_APPDEST/app.sock" http://localhost/app/stratanas/ >/dev/null 2>&1 && exit 0
-  exit 3 ;;
-*) exit 1 ;;
-esac
-'''
-    (pack/'cmd/main').write_bytes(main.encode())
+    callback = '#!/bin/sh\nset -eu\nexec /bin/sh "$TRIM_APPDEST/native/setup.sh"\n'
+    for name in ('install_callback','upgrade_callback'):
+        (pack/'cmd'/name).write_bytes(callback.encode())
+    (pack/'cmd/config_callback').write_bytes(b'#!/bin/sh\nset -eu\nexec /bin/sh "$TRIM_APPDEST/native/main.sh" configure\n')
+    (pack/'cmd/main').write_bytes(b'#!/bin/sh\nset -eu\nexec /bin/sh "$TRIM_APPDEST/native/main.sh" "${1:-}"\n')
+    (pack/'cmd/uninstall_init').write_bytes(b'#!/bin/sh\n/bin/sh "$TRIM_APPDEST/native/main.sh" stop\n')
     files = {
-      'config/privilege': {'defaults':{'run-as':'package'},'username':'stratanas','groupname':'stratanas'},
-      'config/resource': {'docker-project':{'projects':[{'name':'stratanas','path':'docker'}]},
-                         'data-share':{'shares':[{'name':'stratanas-data'}]}},
+      'config/privilege': {'defaults':{'run-as':'package'},'username':'stratanas','groupname':'stratanas','join-groups':['video','render']},
+      'config/resource': {'data-share':{'shares':[{'name':'stratanas-data'}]}},
       'app/ui/config': {'.url':{'stratanas.main':{'title':'Strata','icon':'images/icon_{0}.png','type':'iframe','protocol':'',
-                      'gatewayPrefix':'/app/stratanas','gatewaySocket':'app.sock','url':'/app/stratanas/','allUsers':False}}},
+                      'gatewayPrefix':'/app/stratanas','gatewaySocket':'app.sock','url':'/app/stratanas/','allUsers':False,'feature':{'app':{'pageOrientation':'auto','desktopMode':'auto'}}}}},
 
     }
     old_wizard = pack/'wizard/install'
     if old_wizard.exists(): old_wizard.unlink()
     for name,data in files.items():
         (pack/name).write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
-    shutil.copy2(ROOT/'scripts/configure_nas.py',pack/'app/configure_nas.py')
-    shutil.copy2(ROOT/'LICENSE.upstream',pack/'app/LICENSE.upstream')
-    # The installer callback writes the device-specific compose file before start.
-    (pack/'app/docker/docker-compose.yaml').write_text('services:\n  strata:\n    image: ghcr.io/bocheng8/strata-fnos:0.2.29\n    container_name: stratanas-desktop\n    network_mode: host\n    environment:\n      STRATA_SHARE_PORT: \"${wizard_api_port:-8787}\"\n      STRATA_UI_PORT: \"0\"\n      STRATA_REQUIRE_AUTHORIZATION: \"1\"\n      STRATA_MODEL_AUTHORIZED: \"0\"\n    volumes:\n      - \"${TRIM_DATA_SHARE_PATHS}:/data\"\n      - \"${TRIM_APPDEST}:/gateway\"\n',encoding='utf-8')
+    for name in ('config.mjs','cli.mjs','service.mjs','setup.sh','main.sh'):
+        shutil.copy2(ROOT/'native'/name,pack/'app/native'/name)
+    shutil.copytree(ROOT/'native/public',pack/'app/public',dirs_exist_ok=True)
+    shutil.copytree(ROOT/'ui/public',pack/'app/public/fnos',dirs_exist_ok=True)
+    for name in ('experience.js','fnos-sdk.js'):
+        shutil.copy2(ROOT/'viewer'/name,pack/'app/public'/name)
+    for name in ('native-runtime.tar.gz','native-runtime.sha256','LICENSE.upstream'):
+        shutil.copy2(ROOT/name,pack/'app'/name)
+    for script in (pack/'cmd').iterdir():script.chmod(0o755)
     icon = ROOT/'assets/strata.png'
     if not icon.exists(): raise FileNotFoundError('Official Strata icon missing; restore assets/strata.png before packaging')
     for target in ('ICON.PNG','ICON_256.PNG','app/ui/images/icon_64.png','app/ui/images/icon_256.png'):

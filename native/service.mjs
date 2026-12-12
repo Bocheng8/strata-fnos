@@ -1,0 +1,134 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import net from 'node:net';
+import {spawn} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+import {PREFIX,allowedModelPath} from './config.mjs';
+
+const file=process.argv[2];
+let config=JSON.parse(fs.readFileSync(file,'utf8')), child=null, hostPort=null, permission={}, stopping=false, generation=0;
+const runtime=fs.readFileSync(path.join(config.run,'native-runtime.path'),'utf8').trim();
+const socket=path.join(config.app,'app.sock');
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+function json(res,status,value){res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(value));}
+function staticFile(res,root,name){
+  const target=path.resolve(root,name);
+  if(!target.startsWith(path.resolve(root)+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404);res.end();return;}
+  res.writeHead(200,{'content-type':mime[path.extname(target)]||'application/octet-stream','cache-control':'no-store','content-security-policy':"frame-ancestors 'self'"});
+  fs.createReadStream(target).pipe(res);
+}
+async function freePort(preferred=0){
+  for(let candidate=preferred;candidate<=(preferred?preferred+100:0);candidate++){
+    try{return await new Promise((resolve,reject)=>{const s=net.createServer();s.once('error',reject);s.listen(candidate,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});}catch{}
+  }throw Error('No available local application port');
+}
+function ownedLink(link,target){
+  try{const s=fs.lstatSync(link);if(!s.isSymbolicLink())throw Error('Existing model directory needs explicit migration; files were retained');fs.unlinkSync(link);}catch(e){if(e.code!=='ENOENT')throw e;}
+  fs.symlinkSync(target,link,'dir');
+}
+async function endHost(){
+  const old=child;child=null;hostPort=null;
+  if(!old)return;
+  old.kill('SIGTERM');
+  for(let i=0;i<100&&old.exitCode===null&&old.signalCode===null;i++)await delay(100);
+  if(old.exitCode===null&&old.signalCode===null)old.kill('SIGKILL');
+}
+async function reload(){
+  const thisGeneration=++generation;
+  await endHost();config=JSON.parse(fs.readFileSync(file,'utf8'));
+  permission={required:true,authorized:false,modelRoot:config.modelRoot};
+  if(!config.modelRoot)return;
+  try{fs.accessSync(config.modelRoot,fs.constants.R_OK|fs.constants.W_OK|fs.constants.X_OK);if(!allowedModelPath(config.modelRoot,config.roots))throw Error('Model directory is no longer authorized');}
+  catch{permission.error='模型目录不可读写，请在飞牛应用设置中授权可读写的文件夹。';return;}
+  const data=config.data,home=path.join(data,'home'),state=path.join(data,'state');
+  for(const p of [data,home,state,path.join(data,'workspace'),path.join(config.run,'logs')])fs.mkdirSync(p,{recursive:true});
+  // No chmod/chown or file migration is performed inside authorized model folders.
+  ownedLink(path.join(state,'models'),config.modelRoot);
+  const stateFile=path.join(state,'data/state.json');
+  if(fs.existsSync(stateFile)){
+    const saved=JSON.parse(fs.readFileSync(stateFile,'utf8'));
+    if(saved.modelsDir&&!allowedModelPath(saved.modelsDir,config.roots)){
+      fs.copyFileSync(stateFile,stateFile+'.before-native-backup');saved.modelsDir=config.modelRoot;fs.writeFileSync(stateFile,JSON.stringify(saved));
+    }
+  }
+  const alias=path.join(state,'Strata-data/models');
+  if(fs.existsSync(path.dirname(alias))){try{if(fs.lstatSync(alias).isSymbolicLink())ownedLink(alias,config.modelRoot);}catch(e){if(e.code!=='ENOENT')throw e;}}
+  permission.authorized=true;
+  const port=await freePort();const apiPort=await freePort(config.apiPort);
+  if(thisGeneration!==generation||stopping)return;
+  const env={...process.env,HOME:home,XDG_DATA_HOME:path.join(home,'.local/share'),XDG_CONFIG_HOME:path.join(home,'.config'),XDG_STATE_HOME:path.join(home,'.local/state'),
+    STRATA_HOME:state,STRATA_MODELS_DIR:config.modelRoot,STRATA_WORKSPACE:path.join(data,'workspace'),STRATA_COMPONENTS_DIR:path.join(home,'.local/share/strata/components'),
+    STRATA_CONTROL_DIR:path.join(runtime,'control'),STRATA_HARNESS_DIR:path.join(runtime,'harness'),STRATA_PACKAGED:'1',STRATA_REAL_ENGINE:'1',STRATA_NO_ACQUIRE:'1',
+    STRATA_PORT:String(port),STRATA_BIND:'127.0.0.1',STRATA_SHARE_PORT:String(apiPort),STRATA_UI_MODE:'browser',STRATA_APP_VERSION:'0.2.29',STRATA_EXIT_WITH_PARENT:'1',
+    NODE_ENV:'production',HF_HOME:path.join(config.modelRoot,'.cache/huggingface'),HF_HUB_CACHE:path.join(config.modelRoot,'.cache/huggingface/hub'),MODELSCOPE_CACHE:path.join(config.modelRoot,'.cache/modelscope'),TORCH_HOME:path.join(config.modelRoot,'.cache/torch')};
+  delete env.PYTHONHOME;delete env.PYTHONPATH;delete env.STRATA_API_KEY;
+  const log=fs.openSync(path.join(config.run,'logs/host.log'),'a',0o600);
+  child=spawn(path.join(runtime,'node/node'),[path.join(runtime,'host/server/index.mjs'),'--dist',path.join(runtime,'host/dist')],{cwd:path.join(runtime,'host'),env,stdio:['pipe',log,log]});fs.closeSync(log);
+  const started=child;
+  started.once('error',e=>{permission.error='Strata 服务启动失败：'+e.message;console.error(e);});
+  started.once('exit',(code,signal)=>{
+    if(child===started){hostPort=null;permission.error='Strata 服务已停止，请在应用中心重启；详情见应用日志。';console.error('Strata host exited',code,signal);}
+  });
+  hostPort=port;
+  fs.writeFileSync(path.join(config.run,'ports.json'),JSON.stringify({host:port,api:apiPort}));
+}
+function trustedRequest(req){
+  const origin=req.headers.origin;
+  if(origin){try{const h=String(req.headers['x-forwarded-host']||req.headers.host||'').split(',')[0].trim();if(new URL(origin).host!==h)return false;}catch{return false;}}
+  return req.headers['sec-fetch-site']!=='cross-site'&&req.headers['x-trim-isadmin']!=='false';
+}
+function upstreamHeaders(req){
+  const h={...req.headers,host:`127.0.0.1:${hostPort}`};
+  if(h.origin)h.origin=`http://127.0.0.1:${hostPort}`;
+  if(h.referer)h.referer=`http://127.0.0.1:${hostPort}/`;
+  if(h['sec-fetch-site'])h['sec-fetch-site']='same-origin';
+  delete h['x-forwarded-host'];return h;
+}
+const server=http.createServer(async(req,res)=>{
+  if(!trustedRequest(req))return json(res,403,{error:'Cross-origin access is not allowed'});
+  let pathname;try{pathname=new URL(req.url,'http://localhost').pathname;}catch{return json(res,400,{error:'Bad request'});}
+  if(pathname===PREFIX+'/native/health')return json(res,200,{identity:'strata-native-gateway-v1',pid:process.pid,authorized:permission.authorized===true,hostStarted:!!hostPort});
+  if(pathname===PREFIX+'/permissions.json')return json(res,200,permission);
+  if(!pathname.startsWith(PREFIX+'/'))return json(res,404,{error:'Unknown application path'});
+  const sub=pathname.slice(PREFIX.length);
+  if(sub.startsWith('/fnos/')){try{return staticFile(res,path.join(config.app,'public/fnos'),decodeURIComponent(sub.slice(6)));}catch{return json(res,400,{error:'Invalid path'});}}
+  if(sub==='/experience.js')return staticFile(res,path.join(config.app,'public'),'experience.js');
+  if(sub==='/authorize.js')return staticFile(res,path.join(config.app,'public'),'authorize.js');
+  if(sub==='/fnos-sdk.js')return staticFile(res,path.join(config.app,'public'),'fnos-sdk.js');
+  if(!permission.authorized||!hostPort){return staticFile(res,path.join(config.app,'public'),'index.html');}
+  const upstreamPath=req.url.slice(PREFIX.length)||'/';
+  // Only model-directory changes are restricted here; original host retains its launch-token/CSRF checks.
+  if(sub==='/api/storage/models-directory'&&req.method==='POST'){
+    const blocks=[];let length=0;for await(const b of req){length+=b.length;if(length>65536)return json(res,413,{error:'Request too large'});blocks.push(b);}
+    const bytes=Buffer.concat(blocks);let payload;try{payload=JSON.parse(bytes);}catch{return json(res,400,{error:'Invalid JSON'});}
+    const candidate=payload.path||payload.directory;
+    if(candidate&&!allowedModelPath(candidate,config.roots))return json(res,403,{error:'请先在飞牛应用设置中授权该模型目录。'});
+    const r=http.request({host:'127.0.0.1',port:hostPort,path:upstreamPath,method:req.method,headers:upstreamHeaders(req)},response=>{res.writeHead(response.statusCode,response.headers);response.pipe(res);});
+    r.on('error',()=>json(res,503,{error:'Strata is starting; refresh shortly'}));r.end(bytes);return;
+  }
+  const proxy=http.request({host:'127.0.0.1',port:hostPort,path:upstreamPath,method:req.method,headers:upstreamHeaders(req)},response=>{
+    const headers={...response.headers};if(headers.location?.startsWith('/'))headers.location=PREFIX+headers.location;
+    res.writeHead(response.statusCode,headers);response.pipe(res);
+  });
+  proxy.on('error',()=>{if(!res.headersSent){if(sub==='/')staticFile(res,path.join(config.app,'public'),'index.html');else json(res,503,{error:'Strata 正在启动，请稍后刷新。'});}else res.destroy();});
+  res.on('close',()=>proxy.destroy());req.pipe(proxy);
+});
+server.on('upgrade',(req,client,head)=>{
+  if(!trustedRequest(req)||!hostPort||!req.url.startsWith(PREFIX+'/'))return client.destroy();
+  const upstream=net.connect(hostPort,'127.0.0.1',()=>{
+    const headers=upstreamHeaders(req);upstream.write(`${req.method} ${req.url.slice(PREFIX.length)} HTTP/${req.httpVersion}\r\n`+Object.entries(headers).map(([k,v])=>`${k}: ${v}`).join('\r\n')+'\r\n\r\n');
+    if(head.length)upstream.write(head);client.pipe(upstream);upstream.pipe(client);
+  });upstream.on('error',()=>client.destroy());client.on('error',()=>upstream.destroy());client.on('close',()=>upstream.destroy());
+});
+if(fs.existsSync(socket)){
+  const stat=fs.lstatSync(socket);if(!stat.isSocket()||stat.uid!==process.getuid())throw Error('Gateway path is not an app-owned socket');
+  // The verified CLI avoids a second instance. Remove only this user's stale socket.
+  fs.unlinkSync(socket);
+}
+await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(socket,resolve);});fs.chmodSync(socket,0o666);
+console.log('Native fnOS gateway ready',socket);
+reload().catch(e=>{permission.error=e.message;console.error(e);});
+process.on('SIGHUP',()=>reload().catch(e=>{permission.error=e.message;console.error(e);}));
+async function stop(){if(stopping)return;stopping=true;++generation;await endHost();server.close();try{fs.unlinkSync(socket);}catch{}process.exit(0);}
+process.on('SIGTERM',stop);process.on('SIGINT',stop);

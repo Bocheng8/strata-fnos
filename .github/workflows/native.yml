@@ -1,0 +1,44 @@
+name: Native fnOS build and verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['native/**', 'ui/**', 'scripts/**', 'tests/native*', '.github/workflows/native.yml']
+permissions:
+  contents: read
+concurrency:
+  group: strata-native
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Assemble original runtime and native frontend
+        run: python3 scripts/build_native_runtime.py
+      - name: Prepare native package
+        run: python3 scripts/build_fpk.py
+      - name: Verify native lifecycle, authorization and API
+        run: python3 tests/native_smoke.py
+      - name: Install browser test runtime
+        run: |
+          npm install --prefix .ci-tools --no-audit --no-fund playwright@1.63.0
+          .ci-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify original UI inside native gateway
+        run: node tests/native_ui.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-runtime-and-evidence
+          compression-level: 0
+          path: |
+            native-runtime.tar.gz
+            native-runtime.sha256
+            evidence/

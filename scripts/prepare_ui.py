@@ -10,7 +10,7 @@ def replace_once(path, old, new):
     if text.count(old)!=1: raise ValueError(f'Upstream UI layout changed: {path.name}: {old[:60]}')
     path.write_text(text.replace(old,new),encoding='utf-8')
 
-def prepare(source):
+def prepare(source, native=False):
     settings=source/'src/screens/Settings.tsx'
     replace_once(settings,"import { tr }", "import { NasPage } from '../components/NasPages';\nimport { tr }")
     replace_once(settings,"{ name: 'About', icon: 'info', sections:","{ name: '使用教程', icon: 'info', sections: [] }, { name: '赞赏支持', icon: 'info', sections: [] }, { name: 'About', icon: 'info', sections:")
@@ -19,9 +19,16 @@ def prepare(source):
     shutil.copy2(ROOT/'ui/NasPages.tsx',source/'src/components/NasPages.tsx')
     shutil.copy2(ROOT/'ui/NasPages.css',source/'src/components/NasPages.css')
     shutil.copytree(ROOT/'ui/public',source/'public/fnos',dirs_exist_ok=True)
+    if native:
+        shutil.copy2(ROOT/'ui/NativePrefix.js',source/'public/fnos/native-prefix.js')
+        shutil.copy2(ROOT/'ui/NasFirstVisit.tsx',source/'src/components/NasFirstVisit.tsx')
+        replace_once(source/'index.html','<head>','<head><script src="/app/stratanas/fnos/native-prefix.js"></script>')
+        replace_once(source/'src/lib/host-token.ts',"url.pathname.startsWith('/api/')","(url.pathname.startsWith('/api/') || url.pathname.startsWith('/app/stratanas/api/'))")
+        replace_once(source/'src/main.tsx',"import { StrictMode }", "import { NasFirstVisit } from './components/NasFirstVisit';\nimport { StrictMode }")
+        replace_once(source/'src/main.tsx','<App />','<App /><NasFirstVisit />')
     # These two settings panels never start or alter the original engine or model servers.
     print('Applied fnOS tutorial and support panels to original Strata Settings')
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('source',type=Path)
-    prepare(parser.parse_args().source)
+    parser=argparse.ArgumentParser();parser.add_argument('source',type=Path);parser.add_argument('--native',action='store_true')
+    args=parser.parse_args();prepare(args.source,args.native)
