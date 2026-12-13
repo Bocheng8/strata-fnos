@@ -3,7 +3,7 @@ const {chromium}=require('../.ci-tools/node_modules/playwright');
 const base=path.resolve('evidence/native'),env=JSON.parse(fs.readFileSync(base+'/env.json'));
 // Test-only HTTP bridge emulates fnOS forwarding to app.sock. No desktop/VNC/container involved.
 const server=http.createServer((req,res)=>{
-  const r=http.request({socketPath:env.TRIM_APPDEST+'/app.sock',path:req.url,method:req.method,headers:req.headers},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});
+  const r=http.request({socketPath:env.TRIM_APPDEST+'/app.sock',path:req.url,method:req.method,headers:{...req.headers,host:'gateway.internal','x-trim-userid':'1000','x-trim-isadmin':'true','sec-fetch-site':''}},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});
   req.pipe(r);r.on('error',e=>{res.writeHead(502);res.end(String(e));});res.on('close',()=>r.destroy());
 });
 (async()=>{

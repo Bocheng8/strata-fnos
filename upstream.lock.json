@@ -29,7 +29,7 @@
     "platform": "linux-x86_64",
     "sha256": "5b240a63b304ef15f5d02eb7997ff4a3a58aaa01675b412de74243d9f169eaa8",
     "size": 96682154,
-    "url": "https://github.com/Niko1221/Strata/releases/latest/download/strata-control-0.1.78-linux-x86_64.tar.gz",
+    "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.29/strata-control-0.1.78-linux-x86_64.tar.gz",
     "version": "0.1.78"
   },
   "nativeEngineProbe": {

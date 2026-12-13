@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['native/**', 'ui/**', 'scripts/**', 'tests/native*', '.github/workflows/native.yml']
+    paths: ['upstream.lock.json', 'native/**', 'ui/**', 'scripts/**', 'tests/native*', '.github/workflows/native.yml']
 permissions:
   contents: read
 concurrency:
