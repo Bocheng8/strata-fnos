@@ -12,10 +12,10 @@ def prepare():
     for path in ('cmd','config','app/native','app/public','app/ui/images'):
         (pack/path).mkdir(parents=True, exist_ok=True)
     manifest = '''appname = stratanas
-version = 0.2.29-1
+version = 0.2.29-2
 display_name = Strata
 desc = <p>Strata 桌面版的飞牛 NAS 适配。原生运行上游官方 Strata 引擎与界面，无需 Docker，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文轮播教程，设置中可重新查看教程。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
-changelog = <p>基于官方 Strata 0.2.29，增加飞牛 iframe 桌面入口、授权模型目录、原版 API、显卡检测；原生离线运行环境替代容器安装，修复安装阶段创建项目失败。</p>
+changelog = <p>修复授权模型目录后桌面白屏的问题，适配飞牛统一网关下的脚本、样式和字体加载。Strata 本体保持 0.2.29。</p>
 platform = x86
 source = thirdparty
 maintainer = strata

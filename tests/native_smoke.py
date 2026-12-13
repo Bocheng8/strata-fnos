@@ -52,6 +52,21 @@ assert Path(setup['app']['modelsDir']).resolve()==(BASE/'models').resolve(),setu
 assert setup['app']['version']=='0.2.29'
 page=request()[1];token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
 assert b'/app/stratanas/assets/' in page and b'native-prefix.js' in page
+gateway={'Host':'local-gateway','Origin':'http://nas.test:5666','X-Trim-Userid':'1000','X-Trim-Isadmin':'true'}
+assets=re.findall(rb'(?:src|href)="/app/stratanas(/assets/[^"]+)"',page)
+for ext,mime in [(b'.js','javascript'),(b'.css','text/css')]:
+    route=next(a.decode() for a in assets if a.endswith(ext))
+    for method in ['GET','HEAD']:
+        c=UnixConnection('localhost')
+        c.request(method,'/app/stratanas'+route+'?v=1',headers=gateway)
+        r=c.getresponse();body=r.read();c.close()
+        assert r.status==200 and mime in r.getheader('Content-Type'),(route,r.status)
+        assert bool(body)==(method=='GET') and b'<html' not in body[:100]
+    assert request(route,headers={**gateway,'X-Trim-Isadmin':'false'})[0]==403
+assert request('/assets/missing.js',headers=gateway)[0]==404
+assert request('/api/setup',headers=gateway)[0]==403
+assert request('/api/setup',headers={**gateway,'Referer':'http://nas.test:5666/app/stratanas/'})[0]==200
+print('PASS: gateway JS/CSS GET and HEAD, rewritten Host, no Fetch Metadata, protected API')
 h={'x-strata-token':token,'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'}
 assert request('/api/serving','PATCH',{'generateKey':True},{'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'})[0]==403,'Host launch token guard was bypassed'
 assert request('/api/serving','PATCH',{'generateKey':True},h)[0]==200

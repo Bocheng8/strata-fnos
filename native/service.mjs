@@ -11,7 +11,7 @@ const file=process.argv[2];
 let config=JSON.parse(fs.readFileSync(file,'utf8')), child=null, hostPort=null, permission={}, stopping=false, generation=0;
 const runtime=fs.readFileSync(path.join(config.run,'native-runtime.path'),'utf8').trim();
 const socket=path.join(config.app,'app.sock');
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+const mime={'.woff2':'font/woff2','.woff':'font/woff','.wasm':'application/wasm','.webp':'image/webp','.ico':'image/x-icon','.mjs':'text/javascript','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
 function json(res,status,value){res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(value));}
 function staticFile(res,root,name){
   const target=path.resolve(root,name);
@@ -86,7 +86,12 @@ function trustedRequest(req){
     // fnOS documents identity headers, but does not promise forwarded Host headers.
     // A browser-controlled same-origin flag plus the gateway admin identity handles
     // gateways that replace Host. The original launch-token check still applies.
-    if(new URL(origin).host!==h&&!(site==='same-origin'&&/^\d+$/.test(req.headers['x-trim-userid']||'')&&req.headers['x-trim-isadmin']==='true'))return false;
+    const source=new URL(origin);
+    // Plain HTTP NAS pages may omit Fetch Metadata. Only accept a matching
+    // app referrer with an authenticated administrator on this socket.
+    const ref=!site && req.headers.referer && new URL(req.headers.referer);
+    const ownPage=ref && ref.origin===source.origin && ref.pathname.startsWith(PREFIX+'/');
+    if(source.host!==h&&!((site==='same-origin'||ownPage)&&/^\d+$/.test(req.headers['x-trim-userid']||'')&&req.headers['x-trim-isadmin']==='true'))return false;
   }catch{return false;}}
   return true;
 }
@@ -98,8 +103,20 @@ function upstreamHeaders(req){
   delete h['x-forwarded-host'];return h;
 }
 const server=http.createServer(async(req,res)=>{
-  if(!trustedRequest(req))return json(res,403,{error:'Cross-origin access is not allowed'});
+
   let pathname;try{pathname=new URL(req.url,'http://localhost').pathname;}catch{return json(res,400,{error:'Bad request'});}
+  const asset=pathname.slice(PREFIX.length);
+  // Only compiled public files, never HTML, API routes, model data or launch tokens.
+  if((req.method==='GET'||req.method==='HEAD') && req.url.split('?')[0]===pathname &&
+     pathname.startsWith(PREFIX+'/') &&
+     /^\/(?:assets|fonts|icons|examples)\/(?:[\w-]+\/)*[\w.-]+\.(?:js|mjs|css|woff2?|svg|png|jpg|webp|ico|wasm)$/i.test(asset)){
+    if(req.headers['x-trim-isadmin']==='false'||['cross-site','same-site'].includes(req.headers['sec-fetch-site']))
+      return json(res,403,{error:'Forbidden'});
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    return staticFile(res,path.join(runtime,'host/dist'),asset.slice(1));
+  }
+  if(!trustedRequest(req))return json(res,403,{error:'Cross-origin access is not allowed'});
   if(pathname===PREFIX+'/native/health')return json(res,200,{identity:'strata-native-gateway-v1',pid:process.pid,authorized:permission.authorized===true,hostStarted:!!hostPort});
   if(pathname===PREFIX+'/permissions.json')return json(res,200,permission);
   if(!pathname.startsWith(PREFIX+'/'))return json(res,404,{error:'Unknown application path'});
