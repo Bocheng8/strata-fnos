@@ -81,9 +81,15 @@ assert api({})[0]==401
 status,body=api({'Authorization':'Bearer '+key});assert status==200 and json.loads(body)['object']=='list'
 assert (BASE/'data/state/models').resolve()==(BASE/'models').resolve()
 (BASE/'models/.native-test').write_text('retained')
+mh={**gateway,'Referer':'http://nas.test:5666/app/stratanas/','X-Strata-Mirrors':'1'}
+mirror='/native/mirrors'
+assert request(mirror)[0]==403
+assert request(mirror,'POST',{'selected':'https://hf-mirror.com','custom':[]},mh)[0]==200
 command('stop')
 with socket.socket(socket.AF_UNIX) as stale:stale.bind(str(APP/'app.sock'))
 command('start');ready();command('status')
+assert json.loads(request(mirror,headers=mh)[1])['active']=='https://hf-mirror.com'
+assert request(mirror,'POST',{'selected':'','custom':[]},mh)[0]==200
 assert json.loads((BASE/'data/state/data/state.json').read_text())['serving']['apiKey']==key
 assert (BASE/'models/.native-test').read_text()=='retained'
 # Revoking authorization stops the host, without deleting authorized files or requesting a download.

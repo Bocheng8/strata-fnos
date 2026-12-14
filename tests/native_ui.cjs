@@ -35,6 +35,17 @@ const server=http.createServer((req,res)=>{
     fs.mkdirSync('evidence/native-ui',{recursive:true});
     for(const route of ['chat','models','serving','monitor','settings']){
       await page.goto(url+'#/'+route);await page.waitForTimeout(1500);
+      if(route==='models'){
+        const panel=page.locator('.fnos-mirrors:visible').first();
+        await panel.locator('summary').click({timeout:10000});
+        await panel.locator('input').fill('https://mirror.example.com/hf/');
+        await panel.getByText('添加并选用').click();
+        await panel.getByText(/已保存/).waitFor({timeout:5000});
+        assert.equal(await panel.locator('select').inputValue(),'https://mirror.example.com/hf');
+        await panel.getByText('移除所选源').click();
+        await panel.locator('option[value="https://mirror.example.com/hf"]').waitFor({state:'detached'});
+        await panel.locator('summary').click();
+      }
       await page.screenshot({path:`evidence/native-ui/${route}.jpg`,type:'jpeg',quality:92});
     }
     await page.getByRole('tab',{name:'使用教程',exact:true}).click();

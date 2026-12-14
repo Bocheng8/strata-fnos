@@ -1,3 +1,5 @@
+import {readSources,applySource,sources} from './mirrors.mjs';
+let activeMirror='';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -66,6 +68,8 @@ async function reload(){
     PATH:[path.join(runtime,'node'),path.join(runtime,'control/python/bin'),path.join(runtime,'bin'),process.env.PATH||'/usr/bin:/bin'].join(':'),
     STRATA_BROWSER_PATH:path.join(runtime,'bin/chromium'),STRATA_BROWSER_LOG:path.join(config.run,'logs/browser.log'),STRATA_BROWSER_HEADLESS:'1',
     NODE_ENV:'production',HF_HOME:path.join(config.modelRoot,'.cache/huggingface'),HF_HUB_CACHE:path.join(config.modelRoot,'.cache/huggingface/hub'),MODELSCOPE_CACHE:path.join(config.modelRoot,'.cache/modelscope'),TORCH_HOME:path.join(config.modelRoot,'.cache/torch')};
+  activeMirror=readSources(config.etc).selected;
+  applySource(env,activeMirror);
   delete env.PYTHONHOME;delete env.PYTHONPATH;delete env.STRATA_API_KEY;
   const log=fs.openSync(path.join(config.run,'logs/host.log'),'a',0o600);
   child=spawn(path.join(runtime,'node/node'),[path.join(runtime,'host/server/index.mjs'),'--dist',path.join(runtime,'host/dist')],{cwd:path.join(runtime,'host'),env,stdio:['pipe',log,log]});fs.closeSync(log);
@@ -121,6 +125,7 @@ const server=http.createServer(async(req,res)=>{
   if(pathname===PREFIX+'/permissions.json')return json(res,200,permission);
   if(!pathname.startsWith(PREFIX+'/'))return json(res,404,{error:'Unknown application path'});
   const sub=pathname.slice(PREFIX.length);
+  if(sub==='/native/mirrors')return sources(req,res,config,activeMirror,json);
   if(sub.startsWith('/fnos/')){try{return staticFile(res,path.join(config.app,'public/fnos'),decodeURIComponent(sub.slice(6)));}catch{return json(res,400,{error:'Invalid path'});}}
   if(sub==='/experience.js')return staticFile(res,path.join(config.app,'public'),'experience.js');
   if(sub==='/authorize.js')return staticFile(res,path.join(config.app,'public'),'authorize.js');
