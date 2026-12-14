@@ -19,6 +19,14 @@ def prepare(source, native=False):
     marker='    return <Screen plainHeader'
     start=text.index(marker);end=text.index('>\n',start)+2
     native_models.write_text(text[:end]+notice+'\n'+text[end:],encoding='utf-8')
+    sidebar=source/'src/app/Sidebar.tsx'
+    nav='<div className="nav__bottom"><MoreMenu'
+    support="""<button type="button" className="navitem fnos-support-link" title="赞赏支持" aria-label="赞赏支持" onClick={() => { setNavOpen(false); setSettingsSection('赞赏支持'); go('settings'); }}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 21 3.8 12.8C-2 6.8 6.2-.5 12 5.8 17.8-.5 26 6.8 20.2 12.8Z"/></svg>
+          <span className="navitem__text">赞赏支持</span>
+        </button>"""
+    replace_once(sidebar, nav, support+nav)
+    sidebar.write_text("import { setSettingsSection } from '../lib/store';\n"+sidebar.read_text(encoding='utf-8'),encoding='utf-8')
     settings=source/'src/screens/Settings.tsx'
     replace_once(settings,"import { tr }", "import { NasPage } from '../components/NasPages';\nimport { tr }")
     replace_once(settings,"{ name: 'About', icon: 'info', sections:","{ name: '使用教程', icon: 'info', sections: [] }, { name: '赞赏支持', icon: 'info', sections: [] }, { name: 'About', icon: 'info', sections:")

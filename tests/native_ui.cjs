@@ -48,6 +48,12 @@ const server=http.createServer((req,res)=>{
       }
       await page.screenshot({path:`evidence/native-ui/${route}.jpg`,type:'jpeg',quality:92});
     }
+    await page.goto(url+'#/chat');
+    const supportLink=page.locator('.fnos-support-link');
+    await supportLink.waitFor({timeout:10000});
+    assert.ok(await supportLink.evaluate(el=>el.previousElementSibling?.getAttribute('href')?.includes('monitor') && el.nextElementSibling?.querySelector('.nav__more')!==null));
+    await supportLink.click();
+    await page.locator('.fnos-support-card').first().waitFor({timeout:10000});
     await page.getByRole('tab',{name:'使用教程',exact:true}).click();
     const guide=page.locator('.fnos-guide');await guide.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();
     await guide.getByRole('button',{name:'下一步',exact:true}).click();await guide.getByRole('heading',{name:'先授权模型文件夹'}).waitFor();
