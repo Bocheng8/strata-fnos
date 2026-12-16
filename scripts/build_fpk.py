@@ -12,10 +12,10 @@ def prepare():
     for path in ('cmd','config','app/native','app/public','app/ui/images'):
         (pack/path).mkdir(parents=True, exist_ok=True)
     manifest = '''appname = stratanas
-version = 0.2.32
+version = 0.2.32-1
 display_name = Strata
-desc = <p>Strata 桌面版的飞牛 NAS 适配。原生运行上游官方 Strata 引擎与界面，无需 Docker，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文轮播教程，设置中可重新查看教程。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
-changelog = <p>同步 Strata 0.2.32 和 Control 0.1.82，增加侧栏应用推荐轮播，覆盖升级沿用现有模型与应用数据。</p>
+desc = <p>Strata 桌面版的飞牛 NAS 适配。原生运行上游官方 Strata 引擎与界面，无需 Docker，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文教程，设置中可重新查看教程。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
+changelog = <p>Strata 与 Control 通过飞牛应用中心更新。推理引擎支持手动导入官方签名包。HF 镜像仅用于模型下载。覆盖升级保留模型目录与应用设置。</p>
 platform = x86
 source = thirdparty
 maintainer = strata

@@ -64,6 +64,14 @@ if previous_fpk:
     old_token=re.search(rb'name="strata-token" content="([^"]+)"',old_page).group(1).decode()
     h={'x-strata-token':old_token,'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'}
     assert request('/api/serving','PATCH',{'generateKey':True},h)[0]==200
+check=json.loads(request('/api/updates/check')[1])
+assert all(check[k]['canInstall'] is False and '飞牛应用中心' in check[k]['message'] for k in ('strata','engine'))
+for kind in ('update-engine','update-strata'):
+    status,body=request('/api/native/operations','POST',{'kind':kind},h)
+    assert status==403 and '飞牛应用中心' in body.decode(),(status,body)
+assert request('/api/engine/from-file','POST',{}, {**h,'x-file-name':'control.exe'})[0]==400
+assert json.loads(request('/api/engine/first-run')[1])['status']=='unavailable'
+
     previous_key=json.loads((BASE/'data/state/data/state.json').read_text())['serving']['apiKey']
     (BASE/'models/.upgrade-model').write_text('model preserved')
     (BASE/'data/workspace/.upgrade-workspace').write_text('workspace preserved')
@@ -100,6 +108,14 @@ print('PASS: gateway JS/CSS GET and HEAD, rewritten Host, no Fetch Metadata, pro
 h={'x-strata-token':token,'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'}
 assert request('/api/serving','PATCH',{'generateKey':True},{'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'})[0]==403,'Host launch token guard was bypassed'
 assert request('/api/serving','PATCH',{'generateKey':True},h)[0]==200
+check=json.loads(request('/api/updates/check')[1])
+assert all(check[k]['canInstall'] is False and '飞牛应用中心' in check[k]['message'] for k in ('strata','engine'))
+for kind in ('update-engine','update-strata'):
+    status,body=request('/api/native/operations','POST',{'kind':kind},h)
+    assert status==403 and '飞牛应用中心' in body.decode(),(status,body)
+assert request('/api/engine/from-file','POST',{}, {**h,'x-file-name':'control.exe'})[0]==400
+assert json.loads(request('/api/engine/first-run')[1])['status']=='unavailable'
+
 assert request('/api/storage/models-directory','POST',{'directory':str(BASE/'unauthorized')},h)[0]==403
 assert request('/api/native/directory','POST',{'directory':str(BASE/'unauthorized')},h)[0]==403
 assert request('/api/serving/share','POST',{'enabled':True},h)[0]==200

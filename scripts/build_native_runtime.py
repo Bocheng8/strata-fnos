@@ -101,11 +101,13 @@ def main():
     app_ui=output/'host/server/app-ui.mjs';text=app_ui.read_text()
     message="The Strata app itself can't be updated in browser mode. Start Strata from its icon, without --browser, to update it."
     assert text.count(message)==1
-    text=text.replace(message,'应用本体请通过飞牛应用中心更新；引擎和组件仍可在此更新。').replace("canQuit: mode === 'browser'","canQuit: false")
+    text=text.replace(message,'应用本体和 Control 通过飞牛应用中心更新，推理引擎请手动导入官方签名包。').replace("canQuit: mode === 'browser'","canQuit: false")
     app_ui.write_text(text)
     run('python3',str(ROOT/'scripts/build_gpu_runtime.py'),str(WORK),str(output))
     run('python3',str(ROOT/'scripts/build_abi_runtime.py'),str(WORK),str(output))
     shutil.copytree(ROOT/'native/compat',output/'compat',dirs_exist_ok=True)
+    from native_updates import apply_managed_updates
+    apply_managed_updates(output)
     control_host=output/'host/server/control-runtime.mjs';text=control_host.read_text()
     before='\n  return result;\n'
     assert text.count(before)==1

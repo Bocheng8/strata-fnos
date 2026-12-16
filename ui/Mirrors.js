@@ -13,7 +13,7 @@
     panel.style.cssText='margin:10px 0;padding:12px;border:1px solid #8885;border-radius:12px;overflow-wrap:anywhere';
     panel.innerHTML='<summary style="cursor:pointer;font-weight:600">模型下载加速源</summary>'+
       '<div style="display:grid;gap:10px;margin-top:12px">'+
-      '<small>仅用于兼容 Hugging Face 的公开模型。启用镜像后优先使用该地址。私有模型请恢复原设置。</small>'+
+      '<small>HF 镜像仅用于模型下载。Strata 和 Control 通过飞牛应用中心更新，推理引擎在应用内手动导入。私有模型请恢复原下载源设置。</small>'+
       '<select aria-label="模型下载加速源" style="width:100%;min-width:0;padding:8px"></select>'+
       '<input type="url" aria-label="自定义镜像地址" placeholder="https://mirror.example.com" maxlength="300" style="min-width:0;padding:8px">'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button">添加并选用</button><button type="button">移除所选源</button><button type="button">保存设置</button></div>'+

@@ -57,8 +57,10 @@ const server=http.createServer((req,res)=>{
     for(const route of ['chat','models','serving','monitor','settings']){
       await page.goto(url+'#/'+route);await page.waitForTimeout(1500);
       if(route==='models'){
+        await page.getByRole('region',{name:'手动导入推理引擎'}).getByLabel('选择已下载的引擎包').waitFor();
         const panel=page.locator('.fnos-mirrors:visible').first();
         await panel.locator('summary').click({timeout:10000});
+        await panel.getByText(/HF 镜像仅用于模型下载/).waitFor();
         await panel.locator('input').fill('https://mirror.example.com/hf/');
         await panel.getByText('添加并选用').click();
         await panel.getByText(/已保存/).waitFor({timeout:5000});

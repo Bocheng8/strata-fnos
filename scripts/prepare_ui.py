@@ -36,6 +36,54 @@ def prepare(source, native=False):
     shutil.copy2(ROOT/'ui/NasPages.css',source/'src/components/NasPages.css')
     shutil.copytree(ROOT/'ui/public',source/'public/fnos',dirs_exist_ok=True)
     if native:
+        sidebar.write_text(
+            sidebar.read_text(encoding='utf-8').replace("import { SidebarUpdateCard } from '../components/SidebarUpdateCard';\n", ''),
+            encoding='utf-8',
+        )
+        replace_once(sidebar, '        <SidebarUpdateCard collapsed={collapsed}/>\n', '')
+        shutil.copy2(ROOT/'ui/NasEngineImport.tsx', source/'src/components/NasEngineImport.tsx')
+        updates=source/'src/components/SettingsUpdates.tsx'
+        old_updates=updates.read_text(encoding='utf-8')
+        about=old_updates[old_updates.index('export function AboutVersions()'):]
+        imports="""import { NasEngineImport } from './NasEngineImport';
+import { useEffect, useState } from 'react';
+import { tr } from '../lib/i18n';
+import { api } from '../lib/client';
+import { useStore } from '../lib/store';
+import { useNative } from '../lib/native';
+"""
+        for line in old_updates.splitlines():
+            if line.startswith('import ') and any(x in line for x in ('releaseVersionBadge', 'shownEngineVersion', 'appVersionLabel')):
+                imports+=line+'\n'
+        updates.write_text(imports+"""
+export function SettingsUpdates() {
+    return <div className="settings-versions">
+        <strong>飞牛应用中心更新</strong>
+        <p>Strata 本体和 Control 随飞牛安装包更新。请在飞牛应用中心查看新版本。</p>
+        <NasEngineImport/>
+    </div>;
+}
+
+"""+about,encoding='utf-8')
+        setup=source/'src/screens/Setup.tsx'
+        setup.write_text(
+            setup.read_text(encoding='utf-8')
+                .replace("import { EngineFirstRun, useEngineNeeded } from '../components/EngineFirstRun';\n", '')
+                .replace("import { useEffect, useState } from 'react';\n", '')
+                .replace("    const needsEngine = useEngineNeeded(), [engineStepDone, setEngineStepDone] = useState(false), [cardShown, setCardShown] = useState(false);\n", '')
+                .replace("    useEffect(() => { if (needsEngine) setCardShown(true); }, [needsEngine]);\n", '')
+                .replace("    if (!engineStepDone && !setup?.complete && (needsEngine || cardShown))\n        return <EngineFirstRun onDone={() => setEngineStepDone(true)}/>;\n", ''),
+            encoding='utf-8',
+        )
+        models=source/'src/components/NativeModels.tsx'
+        models.write_text(
+            "import { NasEngineImport } from './NasEngineImport';\n" + models.read_text(encoding='utf-8')
+                .replace("import { EngineUpdateCard } from './EngineUpdateCard';\n", '')
+                .replace("import { EngineUpdateDialog } from './EngineUpdateDialog';\n", '')
+                .replace('<EngineUpdateCard native={native} busy={!!active}/>', '<NasEngineImport/>')
+                .replace('<EngineUpdateDialog open={false} onClose={() => {}}/>', ''),
+            encoding='utf-8',
+        )
         for name in ('NasCarousel.tsx','NasCarousel.css'):
             shutil.copy2(ROOT/'ui'/name,source/'src/components'/name)
         sidebar_text=sidebar.read_text(encoding='utf-8')
