@@ -19,7 +19,10 @@ export function NasEngineImport() {
                 const response = await fetch('/api/engine/job', { signal: controller.signal });
                 if (!response.ok) throw new Error('无法读取引擎导入状态。');
                 const { job: current } = await response.json() as { job: NativeJob | null };
-                if (!controller.signal.aborted && current?.id === job.id) setJob(current);
+                if (!controller.signal.aborted && current?.id === job.id) {
+                    setJob(current);
+                    setError('');
+                }
             } catch {
                 if (!controller.signal.aborted) setError('连接中断，正在重新读取导入状态。');
             }
@@ -60,6 +63,6 @@ export function NasEngineImport() {
         </label>
         {activeModel && <small className="muted">请先卸载正在运行的模型。</small>}
         {(uploading || job) && <small role="status">{uploading ? '正在上传引擎包…' : job?.summary}</small>}
-        {error && <small role="alert">{error}</small>}
+        {(error || job?.state === 'error') && <small role="alert">{error || job?.error || job?.summary}</small>}
     </section>;
 }

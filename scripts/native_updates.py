@@ -28,6 +28,16 @@ def apply_managed_updates(runtime):
     # Only the FPK's Control is used; settings and engines stay in their data directory.
     control_host=host/'control-runtime.mjs'
     patch(control_host,"...(updated ? [updated] : [])", "")
+    engine_step=host/'engine-step.mjs'
+    check_feed='      let report = null;'
+    patch(engine_step,check_feed,"""      if (usable) {
+        set({ state: 'current', percent: 100, message: '继续使用本机已安装的推理引擎。' });
+      } else {
+        note = '请在模型页导入适合当前设备的官方签名推理引擎。';
+        set({ state: 'failed', error: note, message: note });
+      }
+      return { ...part };
+"""+check_feed)
     # Also guard direct Control subprocesses reached from within model setup.
     updater=runtime/'control/strata_control/updater.py'
     for line in (
