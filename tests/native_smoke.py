@@ -1,5 +1,6 @@
 """Exercise the actual Linux runtime as an unprivileged fnOS package user."""
 import http.client
+import tarfile
 import json
 import os
 from pathlib import Path
@@ -14,12 +15,12 @@ APP=ROOT/'pack-native/app'
 for n in ('etc','var','data','models','unauthorized'):(BASE/n).mkdir(exist_ok=True)
 ENV={**os.environ,'TRIM_APPDEST':str(APP),'TRIM_PKGETC':str(BASE/'etc'),'TRIM_PKGVAR':str(BASE/'var'),'TRIM_DATA_SHARE_PATHS':str(BASE/'data'),'TRIM_DATA_ACCESSIBLE_PATHS':''}
 def command(action,env=ENV):
-    script=APP/'native'/('setup.sh' if action=='setup' else 'main.sh')
+    script=Path(env['TRIM_APPDEST'])/'native'/('setup.sh' if action=='setup' else 'main.sh')
     return subprocess.run(['/bin/sh',str(script)]+([] if action=='setup' else [action]),env=env,check=True)
 class UnixConnection(http.client.HTTPConnection):
     def connect(self):
         import socket
-        self.sock=socket.socket(socket.AF_UNIX);self.sock.settimeout(15);self.sock.connect(str(APP/'app.sock'))
+        self.sock=socket.socket(socket.AF_UNIX);self.sock.settimeout(15);self.sock.connect(str(Path(ENV['TRIM_APPDEST'])/'app.sock'))
 def request(route='/',method='GET',body=None,headers=None):
     c=UnixConnection('localhost');h={'Host':'nas.test',**(headers or {})}
     if body is not None:body=json.dumps(body);h['Content-Type']='application/json'
@@ -47,9 +48,38 @@ assert b'authorize.js' in request()[1]
 assert request('/',headers={'Origin':'https://evil.example','Sec-Fetch-Site':'cross-site'})[0]==403
 assert request('/',headers={'Host':'local-gateway','Origin':'https://nas.example:5666','Sec-Fetch-Site':'same-origin','X-Trim-Userid':'1000','X-Trim-Isadmin':'true'})[0]==200
 ENV['TRIM_DATA_ACCESSIBLE_PATHS']=str(BASE/'models')
+previous_key=None
+previous_fpk=os.environ.get('STRATA_PREVIOUS_FPK')
+if previous_fpk:
+    command('stop')
+    previous_app=BASE/'previous-app'
+    previous_app.mkdir()
+    with tarfile.open(previous_fpk) as outer, tarfile.open(fileobj=outer.extractfile('app.tgz'),mode='r:gz') as inner:
+        inner.extractall(previous_app,filter='data')
+    ENV['TRIM_APPDEST']=str(previous_app)
+    command('setup');command('start')
+    previous=ready()
+    assert previous['app']['version']=='0.2.29'
+    old_page=request()[1]
+    old_token=re.search(rb'name="strata-token" content="([^"]+)"',old_page).group(1).decode()
+    h={'x-strata-token':old_token,'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'}
+    assert request('/api/serving','PATCH',{'generateKey':True},h)[0]==200
+    previous_key=json.loads((BASE/'data/state/data/state.json').read_text())['serving']['apiKey']
+    (BASE/'models/.upgrade-model').write_text('model preserved')
+    (BASE/'data/workspace/.upgrade-workspace').write_text('workspace preserved')
+    command('stop')
+    ENV['TRIM_APPDEST']=str(APP)
+    subprocess.run(['/bin/sh',str(ROOT/'pack-native/cmd/upgrade_callback')],env=ENV,check=True)
+    command('start')
 command('configure');setup=ready()
+if previous_key:
+    assert json.loads((BASE/'data/state/data/state.json').read_text())['serving']['apiKey']==previous_key
+    assert (BASE/'models/.upgrade-model').read_text()=='model preserved'
+    assert (BASE/'data/workspace/.upgrade-workspace').read_text()=='workspace preserved'
+    print('PASS: in-place signed 0.2.29-1 to 0.2.32 upgrade; API key, authorized models and workspace retained')
+
 assert Path(setup['app']['modelsDir']).resolve()==(BASE/'models').resolve(),setup['app']
-assert setup['app']['version']=='0.2.29'
+assert setup['app']['version']=='0.2.32'
 page=request()[1];token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
 assert b'/app/stratanas/assets/' in page and b'native-prefix.js' in page
 gateway={'Host':'local-gateway','Origin':'http://nas.test:5666','X-Trim-Userid':'1000','X-Trim-Isadmin':'true'}

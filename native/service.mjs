@@ -1,3 +1,4 @@
+import {ads} from './ads.mjs';
 import {readSources,applySource,sources} from './mirrors.mjs';
 let activeMirror='';
 import fs from 'node:fs';
@@ -64,7 +65,7 @@ async function reload(){
     STRATA_HOME:state,STRATA_MODELS_DIR:config.modelRoot,STRATA_WORKSPACE:path.join(data,'workspace'),STRATA_COMPONENTS_DIR:path.join(home,'.local/share/strata/components'),
     STRATA_CONTROL_DIR:path.join(runtime,'control'),STRATA_HARNESS_DIR:path.join(runtime,'harness'),STRATA_PACKAGED:'1',STRATA_REAL_ENGINE:'1',STRATA_NO_ACQUIRE:'1',
     STRATA_FNOS_COMPAT:path.join(runtime,'compat'),
-    STRATA_PORT:String(port),STRATA_BIND:'127.0.0.1',STRATA_SHARE_PORT:String(apiPort),STRATA_UI_MODE:'browser',STRATA_APP_VERSION:'0.2.29',STRATA_EXIT_WITH_PARENT:'1',
+    STRATA_PORT:String(port),STRATA_BIND:'127.0.0.1',STRATA_SHARE_PORT:String(apiPort),STRATA_UI_MODE:'browser',STRATA_APP_VERSION:JSON.parse(fs.readFileSync(path.join(runtime,'native-runtime-manifest.json'),'utf8')).upstream,STRATA_EXIT_WITH_PARENT:'1',
     PATH:[path.join(runtime,'node'),path.join(runtime,'control/python/bin'),path.join(runtime,'bin'),process.env.PATH||'/usr/bin:/bin'].join(':'),
     STRATA_BROWSER_PATH:path.join(runtime,'bin/chromium'),STRATA_BROWSER_LOG:path.join(config.run,'logs/browser.log'),STRATA_BROWSER_HEADLESS:'1',
     NODE_ENV:'production',HF_HOME:path.join(config.modelRoot,'.cache/huggingface'),HF_HUB_CACHE:path.join(config.modelRoot,'.cache/huggingface/hub'),MODELSCOPE_CACHE:path.join(config.modelRoot,'.cache/modelscope'),TORCH_HOME:path.join(config.modelRoot,'.cache/torch')};
@@ -125,6 +126,7 @@ const server=http.createServer(async(req,res)=>{
   if(pathname===PREFIX+'/permissions.json')return json(res,200,permission);
   if(!pathname.startsWith(PREFIX+'/'))return json(res,404,{error:'Unknown application path'});
   const sub=pathname.slice(PREFIX.length);
+  if(sub==='/native/ads'&&req.method==='GET')return json(res,200,{slides:await ads()});
   if(sub==='/native/mirrors')return sources(req,res,config,activeMirror,json);
   if(sub.startsWith('/fnos/')){try{return staticFile(res,path.join(config.app,'public/fnos'),decodeURIComponent(sub.slice(6)));}catch{return json(res,400,{error:'Invalid path'});}}
   if(sub==='/experience.js')return staticFile(res,path.join(config.app,'public'),'experience.js');

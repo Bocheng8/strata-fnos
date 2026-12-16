@@ -16,7 +16,7 @@ const server=http.createServer((req,res)=>{
     await page.goto(url,{waitUntil:'domcontentloaded'});
     assert.equal(await page.evaluate(()=>globalThis.__STRATA_HOST__),'/app/stratanas','Native API prefix did not load');
     const setup=await page.evaluate(async()=>{const r=await fetch('/api/setup');return {status:r.status,body:await r.json()};});
-    assert.equal(setup.status,200);assert.equal(setup.body.app.version,'0.2.29');
+    assert.equal(setup.status,200);assert.equal(setup.body.app.version,'0.2.32');
     const first=page.locator('.fnos-first-visit');await first.waitFor();
     await first.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();
     await first.locator('img').evaluate(i=>i.decode());
@@ -29,6 +29,27 @@ const server=http.createServer((req,res)=>{
       if(!await page.locator('.setupmodal').isVisible())break;
     }
     await page.locator('.setupmodal').waitFor({state:'hidden',timeout:30000});
+    await page.route('**/native/ads', route=>route.fulfill({json:{slides:[]}}));
+    await page.reload();
+    const carousel=page.locator('.fnos-carousel');
+    await carousel.locator('img').waitFor();
+    assert.equal(await carousel.locator('a').count(),0);
+    await carousel.getByRole('button',{name:'Basalt 飞牛版介绍'}).click();
+    await carousel.getByAltText('Basalt 飞牛版介绍').evaluate(img=>img.decode());
+    await page.unroute('**/native/ads');
+    await page.route('**/native/ads', route=>route.fulfill({json:{slides:[
+      {image:'/app/stratanas/fnos/promos/basalt.jpg',href:'https://example.org/',alt:'广告链接'},
+      {image:'/app/stratanas/fnos/promos/radiance.jpg',href:null,alt:'无链接广告'}
+    ]}}));
+    await page.reload();
+    const ad=carousel.getByRole('link',{name:'广告链接'});
+    assert.equal(await ad.getAttribute('target'),'_blank');
+    assert.equal(await ad.getAttribute('href'),'https://example.org/');
+    await carousel.getByRole('button',{name:'无链接广告'}).click();
+    await carousel.getByAltText('无链接广告').waitFor();
+    assert.equal(await carousel.locator('a').count(),0);
+    await page.unroute('**/native/ads');
+    await page.route('**/native/ads', route=>route.fulfill({json:{slides:[]}}));
     const icon=page.locator('svg.st-icon use').first();await icon.waitFor({state:'attached'});
     const href=await icon.getAttribute('href');assert.ok(href.startsWith('/app/stratanas/icons/'),href);
     const sprite=await page.request.get(new URL(href.split('#')[0],url).href);assert.equal(sprite.status(),200);assert.ok((await sprite.text()).includes('<symbol'));

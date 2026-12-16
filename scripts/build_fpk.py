@@ -12,10 +12,10 @@ def prepare():
     for path in ('cmd','config','app/native','app/public','app/ui/images'):
         (pack/path).mkdir(parents=True, exist_ok=True)
     manifest = '''appname = stratanas
-version = 0.2.29-3
+version = 0.2.32
 display_name = Strata
 desc = <p>Strata 桌面版的飞牛 NAS 适配。原生运行上游官方 Strata 引擎与界面，无需 Docker，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文轮播教程，设置中可重新查看教程。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
-changelog = <p>模型下载页新增 HF-Mirror 和自定义 HTTPS 镜像，可保存、切换或移除下载源。Strata 本体保持 0.2.29。</p>
+changelog = <p>同步 Strata 0.2.32 和 Control 0.1.82，增加侧栏应用推荐轮播，覆盖升级沿用现有模型与应用数据。</p>
 platform = x86
 source = thirdparty
 maintainer = strata
@@ -48,7 +48,7 @@ ctl_stop = true
     if old_wizard.exists(): old_wizard.unlink()
     for name,data in files.items():
         (pack/name).write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
-    for name in ('config.mjs','cli.mjs','service.mjs','mirrors.mjs','gpu.mjs','setup.sh','main.sh'):
+    for name in ('config.mjs','cli.mjs','service.mjs','mirrors.mjs','ads.mjs','gpu.mjs','setup.sh','main.sh'):
         shutil.copy2(ROOT/'native'/name,pack/'app/native'/name)
     shutil.copytree(ROOT/'native/public',pack/'app/public',dirs_exist_ok=True)
     shutil.copytree(ROOT/'ui/public',pack/'app/public/fnos',dirs_exist_ok=True)

@@ -36,6 +36,16 @@ def prepare(source, native=False):
     shutil.copy2(ROOT/'ui/NasPages.css',source/'src/components/NasPages.css')
     shutil.copytree(ROOT/'ui/public',source/'public/fnos',dirs_exist_ok=True)
     if native:
+        for name in ('NasCarousel.tsx','NasCarousel.css'):
+            shutil.copy2(ROOT/'ui'/name,source/'src/components'/name)
+        sidebar_text=sidebar.read_text(encoding='utf-8')
+        # The model badge is immediately before the download dock.
+        lines=sidebar_text.splitlines(keepends=True)
+        dock=next(i for i,line in enumerate(lines) if line.strip()=='<DownloadsDock/>')
+        badge=dock-1
+        assert 'model' in lines[badge].lower(), lines[badge]
+        lines.insert(badge,'        {!collapsed && <NasCarousel/>}\n')
+        sidebar.write_text("import { NasCarousel } from '../components/NasCarousel';\n"+''.join(lines),encoding='utf-8')
         replace_once(source/'src/components/ui.tsx','`/icons/sprite.svg?v=2#i-${name}`','`${import.meta.env.BASE_URL}icons/sprite.svg?v=2#i-${name}`')
         shutil.copy2(ROOT/'viewer/fnos-sdk.js',source/'public/fnos/fnos-sdk.js')
         shutil.copy2(ROOT/'ui/NasFileActions.ts',source/'src/lib/NasFileActions.ts')

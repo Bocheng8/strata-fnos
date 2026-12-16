@@ -49,7 +49,7 @@ class PackagingTests(unittest.TestCase):
             fields={k.strip():v.strip() for k,v in fields.items()}
             self.assertEqual(fields['maintainer'],'strata')
             self.assertEqual(fields['distributor'],'伯承')
-            self.assertEqual(fields['version'],'0.2.29-3')
+            self.assertEqual(fields['version'],'0.2.32')
             with tarfile.open(fileobj=io.BytesIO(pack.extractfile('app.tgz').read())) as app:
                 names=app.getnames()
                 self.assertFalse(any('.private' in x or x.endswith('.key') for x in names))

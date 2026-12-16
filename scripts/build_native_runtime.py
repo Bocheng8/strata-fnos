@@ -10,8 +10,6 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 WORK=ROOT/'.native-build'
-URL='https://github.com/Niko1221/Strata/releases/download/v0.2.29/Strata-0.2.29-linux-x86_64.AppImage'
-SHA='300b7f3008de8647ceecf46f265fe26804826bd53e0880660ad7e46c0ef66ddb'
 
 def run(*args,cwd=WORK):
     subprocess.run(args,cwd=cwd,check=True)
@@ -19,7 +17,8 @@ def run(*args,cwd=WORK):
 def main():
     WORK.mkdir(exist_ok=True)
     lock=json.loads((ROOT/'upstream.lock.json').read_text())
-    image=WORK/'Strata.AppImage'
+    URL,SHA=(lock['nativeDesktop'][k] for k in ('url','sha256'))
+    image=WORK/Path(URL).name
     if not image.exists():run('curl','-fL','--retry','4',URL,'-o',str(image))
     assert hashlib.sha256(image.read_bytes()).hexdigest()==SHA,'Official AppImage checksum mismatch'
     image.chmod(0o755)
@@ -114,7 +113,7 @@ def main():
     control_host.write_text(text)
     version=subprocess.check_output([str(output/'node/node'),'--version'],text=True).strip()
     python=subprocess.check_output([str(output/'control/python/bin/python3'),'--version'],text=True).strip()
-    (output/'native-runtime-manifest.json').write_text(json.dumps({'upstream':'0.2.29','hostCommit':lock['nativeHost']['commit'],'control':control['version'],'controlSha256':control['sha256'],'appImageSha256':SHA,'node':version,'python':python,'arch':'x86_64','uiBase':'/app/stratanas/','realEngine':True},indent=2))
+    (output/'native-runtime-manifest.json').write_text(json.dumps({'upstream':lock['nativeHost']['version'],'hostCommit':lock['nativeHost']['commit'],'control':control['version'],'controlSha256':control['sha256'],'appImageSha256':SHA,'node':version,'python':python,'arch':'x86_64','uiBase':'/app/stratanas/','realEngine':True},indent=2))
     destination=ROOT/'native-runtime.tar.gz'
     with tarfile.open(destination,'w:gz',compresslevel=6) as t:
         for item in output.iterdir():t.add(item,arcname=item.name)

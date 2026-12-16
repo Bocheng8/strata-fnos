@@ -45,7 +45,10 @@ jobs:
       - name: Verify native lifecycle, authorization and API
         id: lifecycle
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-        run: python3 tests/native_smoke.py
+        run: |
+          curl -fsSL --retry 3 https://github.com/Bocheng8/strata-fnos/releases/download/v0.2.29-fnos.2/stratanas.fpk -o "$RUNNER_TEMP/previous-strata.fpk"
+          printf '%s  %s\n' 314e652b2ce36d23261cb8cec98a061121431f7e35db8e005efef1805e5bde7c "$RUNNER_TEMP/previous-strata.fpk" | sha256sum --check
+          STRATA_PREVIOUS_FPK="$RUNNER_TEMP/previous-strata.fpk" python3 tests/native_smoke.py
       - name: Install browser test runtime
         if: ${{ !cancelled() && steps.lifecycle.outcome == 'success' }}
         run: |

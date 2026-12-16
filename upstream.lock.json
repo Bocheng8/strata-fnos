@@ -16,21 +16,20 @@
     "patch": "scripts/prepare_ui.py"
   },
   "nativeHost": {
-    "commit": "7db50583baa0cb355bcb156cd51651260c771546",
-    "archive": "vendor/strata-host-0.2.29-7db5058.tar.gz",
-    "sha256": "4241db726a8678b7ce01568bb459267f74b107a7821eb67eb192ac80a90e628d",
+    "commit": "5b5df5c206da229f3b68069034b8f85d7eff482b",
+    "archive": "vendor/strata-host-0.2.32.tar.gz",
+    "sha256": "1230a478caeb3c5e4e54ebd70be2d0f50e930434838b8161592bfb3c5667a5bb",
     "scope": "app/host",
-    "version": "0.2.29"
+    "version": "0.2.32"
   },
   "nativeControl": {
     "entry": "strata.py",
     "format": "tar.gz",
-    "installed_bytes": 340573075,
     "platform": "linux-x86_64",
-    "sha256": "5b240a63b304ef15f5d02eb7997ff4a3a58aaa01675b412de74243d9f169eaa8",
-    "size": 96682154,
-    "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.29/strata-control-0.1.78-linux-x86_64.tar.gz",
-    "version": "0.1.78"
+    "sha256": "3a10b3950841a2cee7ac68306800225d0998bb2e80418929f0db58f047f2b3fa",
+    "size": 96800748,
+    "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.32/strata-control-0.1.82-linux-x86_64.tar.gz",
+    "version": "0.1.82"
   },
   "nativeEngineProbe": {
     "archs": [
@@ -55,5 +54,9 @@
     "keyId": "5d1bc23abbeffd0d",
     "checked": "2026-12-12"
   },
-  "fnosVersion": "0.2.29-1"
+  "fnosVersion": "0.2.32",
+  "nativeDesktop": {
+    "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.32/Strata-0.2.32-linux-x86_64.AppImage",
+    "sha256": "897a8fa112ced1de9f5ffa9739225920bb23e46c6e0639b4b7b52cfbdc95379d"
+  }
 }
