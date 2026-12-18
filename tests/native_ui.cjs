@@ -89,7 +89,7 @@ const server=http.createServer((req,res)=>{
     await page.getByRole('tab',{name:/^(外观|Appearance)$/}).click();
     await page.getByText('页面缩放',{exact:true}).waitFor();
     await page.getByText('阅读字号',{exact:true}).waitFor();
-    const interfaceFont=page.getByLabel('界面字号',{exact:true});
+    const interfaceFont=page.getByRole('combobox',{name:'界面字号',exact:true});
     await interfaceFont.selectOption('1.2');
     assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--fnos-font-scale')),'1.2');
     assert.equal(await page.evaluate(()=>localStorage.getItem('fnos.interface-font.v1')),'1.2');
