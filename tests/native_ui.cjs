@@ -89,6 +89,11 @@ const server=http.createServer((req,res)=>{
     await page.getByRole('tab',{name:/^(外观|Appearance)$/}).click();
     await page.getByText('页面缩放',{exact:true}).waitFor();
     await page.getByText('阅读字号',{exact:true}).waitFor();
+    const interfaceFont=page.getByLabel('界面字号',{exact:true});
+    await interfaceFont.selectOption('1.2');
+    assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--fnos-font-scale')),'1.2');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('fnos.interface-font.v1')),'1.2');
+    await interfaceFont.selectOption('1');
     assert.equal(await page.getByText(/自动检查更新|Check for updates automatically/).count(),0);
     await page.locator('.fnos-support-card').first().waitFor({timeout:10000});
     await page.getByRole('tab',{name:'使用教程',exact:true}).click();

@@ -1,5 +1,6 @@
 """Add fnOS-only settings panels to the pinned upstream frontend, not its engine/API."""
 import argparse
+import re
 from pathlib import Path
 import shutil
 
@@ -41,6 +42,23 @@ def patch_navigation(sidebar, settings, source):
         for line in settings.read_text(encoding='utf-8').splitlines(keepends=True)
         if 'control: <AutoUpdateCheckSetting' not in line
     ),encoding='utf-8')
+
+    shutil.copy2(ROOT/'ui/NasInterfaceFont.tsx',source/'src/components/NasInterfaceFont.tsx')
+    replace_once(settings, "import { NasCarousel }", "import { NasInterfaceFont } from '../components/NasInterfaceFont';\nimport { NasCarousel }")
+    font_field="""        { section: 'Reading & focus', label: '界面字号', hint: '调整菜单与界面的文字大小。聊天正文可用阅读字号单独调整。', aliases: 'interface font size', control: <NasInterfaceFont/> },
+"""
+    anchor="        { section: 'Reading & focus', label: '阅读字号'"
+    replace_once(settings, anchor, font_field+anchor)
+
+    # Most chrome text uses tokens; older screens also have direct pixel sizes.
+    # Leave conversation-specific font variables to the original reading control.
+    for css in (source/'src').rglob('*.css'):
+        text=css.read_text(encoding='utf-8')
+        text=re.sub(r'(?<=font-size:)(\s*)([0-9]+(?:\.[0-9]+)?px)(?=\s*(?:[;}!]))',
+                    r'\1calc(\2 * var(--fnos-font-scale, 1))',text)
+        text=re.sub(r'(--st-fs-[\w-]+:\s*calc\([\d.]+px \* var\(--st-ui-scale\))\)',
+                    r'\1 * var(--fnos-font-scale, 1))',text)
+        css.write_text(text,encoding='utf-8')
 
     app=source/'src/app/App.tsx'
     text=app.read_text(encoding='utf-8')

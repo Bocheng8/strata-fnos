@@ -15,7 +15,7 @@ def prepare():
 version = 0.2.33
 display_name = Strata
 desc = <p>Strata 桌面版的飞牛 NAS 适配。原生运行上游官方 Strata 引擎与界面，无需 Docker，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文教程，设置中可重新查看教程。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
-changelog = <p>同步 Strata 0.2.33 和 Control 0.1.83。AMD 的 Qwen4-35B-A3B 切换到主推理引擎，Qwen4 增加跨显卡的 DFlash2 选项（需安装兼容新版引擎）。新增飞牛适配的页面缩放档位和独立阅读字号设置。</p>
+changelog = <p>同步 Strata 0.2.33 和 Control 0.1.83。AMD 的 Qwen4-35B-A3B 切换到主推理引擎，Qwen4 增加跨显卡的 DFlash2 选项（需安装兼容新版引擎）。新增飞牛适配的页面缩放档位及独立的界面字号与阅读字号设置。</p>
 platform = x86
 source = thirdparty
 maintainer = strata

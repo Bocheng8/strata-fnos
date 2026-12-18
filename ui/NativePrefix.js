@@ -2,6 +2,11 @@
 (()=>{
   const prefix='/app/stratanas';
   globalThis.__STRATA_HOST__=prefix;
+  try {
+    const fontScale=Number(localStorage.getItem('fnos.interface-font.v1'));
+    if ([0.85,0.9,1,1.1,1.2,1.3].includes(fontScale))
+      document.documentElement.style.setProperty('--fnos-font-scale',String(fontScale));
+  } catch { /* storage is optional */ }
   const rooted=/^\/(api|fnos|icons|fonts|examples|assets)\//;
   const map=value=>{const u=new URL(value,location.href);const origin=u.origin.replace(/^ws/,'http');if(origin===location.origin&&rooted.test(u.pathname))u.pathname=prefix+u.pathname;return u.href;};
   const original=window.fetch.bind(window);
