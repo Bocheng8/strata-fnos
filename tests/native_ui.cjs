@@ -95,6 +95,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.evaluate(()=>localStorage.getItem('fnos.interface-font.v1')),'1.2');
     await interfaceFont.selectOption('1');
     assert.equal(await page.getByText(/自动检查更新|Check for updates automatically/).count(),0);
+    await page.getByRole('tab',{name:'赞赏支持',exact:true}).click();
     await page.locator('.fnos-support-card').first().waitFor({timeout:10000});
     await page.getByRole('tab',{name:'使用教程',exact:true}).click();
     const guide=page.locator('.fnos-guide');await guide.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();
