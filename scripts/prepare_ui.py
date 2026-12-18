@@ -10,6 +10,54 @@ def replace_once(path, old, new):
     if text.count(old)!=1: raise ValueError(f'Upstream UI layout changed: {path.name}: {old[:60]}')
     path.write_text(text.replace(old,new),encoding='utf-8')
 
+def patch_navigation(sidebar, settings, source):
+    replace_once(sidebar, "import { DownloadsDock }", "import { DownloadsList }")
+    replace_once(sidebar, "    const spaciousNav = useMedia('(min-height: 760px)');\n", "")
+    replace_once(sidebar, '        <DownloadsDock/>\n', '')
+    replace_once(sidebar, """        {spaciousNav ? <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={location.route}/> : null}
+""", '')
+    replace_once(sidebar, ' spaciousNav={spaciousNav}', '')
+    replace_once(sidebar, 'settingsOpen, spaciousNav, dark', 'settingsOpen, dark')
+    replace_once(sidebar, '    spaciousNav: boolean;\n', '')
+    sidebar_text=sidebar.read_text(encoding='utf-8')
+    start=sidebar_text.index('    const overflowRoutes =')
+    end=sidebar_text.index('    const overflowActive',start)
+    routes="""    const overflowRoutes = [
+        { route: 'monitor', label: 'Monitor', icon: 'activity' },
+        { route: 'skills', label: 'Skills', icon: 'skills' },
+        { route: 'serving', label: 'Serving', icon: 'link' },
+    ] as const;
+    const [downloadsOpen, setDownloadsOpen] = useState(false);
+"""
+    sidebar.write_text(sidebar_text[:start]+routes+sidebar_text[end:],encoding='utf-8')
+    replace_once(sidebar, '{overflowRoutes.map(d =>', """<button type="button" role="menuitem" className="menu__item" onClick={() => { setOpen(false); setDownloadsOpen(true); }}><Icon name="download"/>{tr("Downloads")}</button>{overflowRoutes.map(d =>""")
+    replace_once(sidebar, '<QuitStrataDialog open={quitOpen}', """<Dialog open={downloadsOpen} title={tr("Downloads")} wide onClose={() => setDownloadsOpen(false)} actions={<Btn onClick={() => setDownloadsOpen(false)}>{tr("Close")}</Btn>}><DownloadsList/></Dialog><QuitStrataDialog open={quitOpen}""")
+
+    replace_once(settings, "import { NasPage }", "import { NasCarousel } from '../components/NasCarousel';\nimport { NasPage }")
+    replace_once(settings, '    <nav className="settingsindex"', '    <div className="fnos-settings-index">\n    <nav className="settingsindex"')
+    replace_once(settings, '    </nav>', '    </nav>\n    <NasCarousel/>\n    </div>')
+    settings.write_text(''.join(
+        line.replace('AutoUpdateCheckSetting, ', '').replace("label: 'Reading size'", "label: '阅读字号'").replace("label: 'Interface size'", "label: '页面缩放'")
+        for line in settings.read_text(encoding='utf-8').splitlines(keepends=True)
+        if 'control: <AutoUpdateCheckSetting' not in line
+    ),encoding='utf-8')
+
+    app=source/'src/app/App.tsx'
+    text=app.read_text(encoding='utf-8')
+    start=text.index('    const autoUpdateCheck =')
+    end=text.index('    const paletteOpen =',start)
+    text=(text[:start]+text[end:]).replace('markAutoUpdateChecked, ', '')
+    app.write_text(''.join(line for line in text.splitlines(keepends=True)
+                           if "from '../lib/update-check'" not in line),encoding='utf-8')
+    # Below tablet width keep the upstream overlay to preserve space.
+    for target in (app,sidebar,source/'src/styles/app.css'):
+        replace_once(target, '(max-width: 1279px)', '(max-width: 767px)')
+    replace_once(source/'src/styles/app.css', '--st-nav-w: 268px;', '--st-nav-w: 218px;')
+    sizes=source/'src/lib/default-sizes.ts'
+    replace_once(sizes, 'DEFAULT_UI_SCALE = 0.9', 'DEFAULT_UI_SCALE = 0.85')
+    replace_once(sizes, 'UI_SCALE_CHOICES = [0.9,', 'UI_SCALE_CHOICES = [0.7, 0.8, 0.85, 0.9,')
+
+
 def prepare(source, native=False):
     notice='<p className="small muted fnos-download-notice" role="note">下载模型需要网络环境支持，否则可能导致下载失败。</p>'
     replace_once(source/'src/components/DownloadsPanel.tsx','return <div className="dl-list">','return <div className="dl-list">'+notice)
@@ -94,6 +142,7 @@ export function SettingsUpdates() {
         assert 'model' in lines[badge].lower(), lines[badge]
         lines.insert(badge,'        {!collapsed && <NasCarousel/>}\n')
         sidebar.write_text("import { NasCarousel } from '../components/NasCarousel';\n"+''.join(lines),encoding='utf-8')
+        patch_navigation(sidebar, settings, source)
         replace_once(source/'src/components/ui.tsx','`/icons/sprite.svg?v=2#i-${name}`','`${import.meta.env.BASE_URL}icons/sprite.svg?v=2#i-${name}`')
         shutil.copy2(ROOT/'viewer/fnos-sdk.js',source/'public/fnos/fnos-sdk.js')
         shutil.copy2(ROOT/'ui/NasFileActions.ts',source/'src/lib/NasFileActions.ts')

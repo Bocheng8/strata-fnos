@@ -76,10 +76,10 @@ if previous_key:
     assert json.loads((BASE/'data/state/data/state.json').read_text())['serving']['apiKey']==previous_key
     assert (BASE/'models/.upgrade-model').read_text()=='model preserved'
     assert (BASE/'data/workspace/.upgrade-workspace').read_text()=='workspace preserved'
-    print('PASS: in-place signed 0.2.29-1 to 0.2.32 upgrade; API key, authorized models and workspace retained')
+    print('PASS: in-place signed 0.2.29-1 to 0.2.33 upgrade; API key, authorized models and workspace retained')
 
 assert Path(setup['app']['modelsDir']).resolve()==(BASE/'models').resolve(),setup['app']
-assert setup['app']['version']=='0.2.32'
+assert setup['app']['version']=='0.2.33'
 page=request()[1];token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
 assert b'/app/stratanas/assets/' in page and b'native-prefix.js' in page
 gateway={'Host':'local-gateway','Origin':'http://nas.test:5666','X-Trim-Userid':'1000','X-Trim-Isadmin':'true'}

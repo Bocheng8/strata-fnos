@@ -41,18 +41,24 @@ export function NasCarousel() {
   const slides = remote.length ? remote : local;
   useEffect(() => {
     if (paused || focused || reduced || slides.length < 2) return;
-    const timer = window.setInterval(() => setIndex(i => (i + 1) % slides.length), 5500);
+    const timer = window.setInterval(() => setIndex(i => (i + 1) % slides.length), 3000);
     return () => window.clearInterval(timer);
   }, [paused, focused, reduced, slides.length]);
 
   const active = index % slides.length;
-  const slide = slides[active];
-  const image = <img key={slide.image} src={slide.image} alt={slide.alt} referrerPolicy="no-referrer"
-    onError={() => setRemote(items => items.filter(item => item.image !== slide.image))}/>;
   return <div className="fnos-carousel" aria-label="应用推荐" onMouseEnter={() => setPaused(true)}
     onMouseLeave={() => setPaused(false)} onFocus={() => setFocused(true)}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
-    {slide.href ? <a href={slide.href} target="_blank" rel="noopener noreferrer">{image}</a> : image}
+    <div className="fnos-carousel__track" style={{ transform: 'translateX(-' + active * 100 + '%)' }}>
+      {slides.map((slide, i) => {
+        const visible = i === active;
+        const image = <img src={slide.image} alt={slide.alt} referrerPolicy="no-referrer"
+          onError={() => { if (remote.length) setRemote(items => items.filter(item => item.image !== slide.image)); }}/>;
+        return <div key={i} className="fnos-carousel__slide" aria-hidden={!visible}>
+          {slide.href ? <a href={slide.href} target="_blank" rel="noopener noreferrer" tabIndex={visible ? 0 : -1}>{image}</a> : image}
+        </div>;
+      })}
+    </div>
     {slides.length > 1 && <div className="fnos-carousel__pages">
       {slides.map((item, i) => <button key={i} type="button" aria-label={item.alt} aria-pressed={active === i} onClick={() => setIndex(i)}/>)}
     </div>}

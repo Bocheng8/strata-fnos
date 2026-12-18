@@ -6,7 +6,7 @@
 
 ## 实现和版本
 
-基于官方 Strata **0.2.32 Linux x86_64**，使用上游发布文件和同版本前端源码的 SHA-256 校验。飞牛安装包原生运行 Node host、Control（内含 Python）和 Harness，界面由原版 React 前端在飞牛 iframe 中呈现。无需 Docker、Python 套件、X11 或 VNC，不会在安装时拉取容器镜像。独立 Docker 部署仍单独保留，与飞牛安装包无关。
+基于官方 Strata **0.2.33 Linux x86_64**，使用上游发布文件和同版本前端源码的 SHA-256 校验。飞牛安装包原生运行 Node host、Control（内含 Python）和 Harness，界面由原版 React 前端在飞牛 iframe 中呈现。无需 Docker、Python 套件、X11 或 VNC，不会在安装时拉取容器镜像。独立 Docker 部署仍单独保留，与飞牛安装包无关。
 
 保留上游聊天、模型管理、Serving、工具。补充 NAS 所需的文件夹授权、网关路径适配、首次使用教程和设置页面。原版浏览器工具所需的 Chromium Headless Shell 及用户态共享库也随包提供，不依赖 NAS 另装浏览器。应用和 Control 通过飞牛应用中心更新，推理引擎可手动导入官方签名包。Windows 的托盘、开机启动及打开资源管理器等操作需要使用飞牛对应的应用管理和文件管理方式。
 
@@ -93,6 +93,6 @@ Strata 使用 MIT 许可证，保留于 `LICENSE.upstream`。模型和第三方�
 
 ## 上游来源
 
-飞牛原生版使用 Strata 0.2.32 的 Linux AppImage、Control 0.1.82 和同一发布标签的 `app/host` 源码。版本与 SHA-256 记录在 `upstream.lock.json`。独立 Docker 构建保留自己的版本配置。
+飞牛原生版使用 Strata 0.2.33 的 Linux AppImage、Control 0.1.83 和同一发布标签的 `app/host` 源码。版本与 SHA-256 记录在 `upstream.lock.json`。独立 Docker 构建保留自己的版本配置。
 
-官方更新包括 Qwen4 的新增量化方案、引擎切换及部分显卡优化。覆盖升级会沿用原版设置和模型位置。具体模型推理仍取决于设备驱动与上游引擎。
+官方更新包括 AMD 的 Qwen4 主引擎和跨显卡 DFlash2 支持。设置的外观页可独立调整页面缩放和阅读字号。覆盖升级会沿用原版设置和模型位置。具体模型推理仍取决于设备驱动与上游引擎。

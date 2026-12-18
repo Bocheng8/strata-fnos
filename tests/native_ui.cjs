@@ -16,7 +16,7 @@ const server=http.createServer((req,res)=>{
     await page.goto(url,{waitUntil:'domcontentloaded'});
     assert.equal(await page.evaluate(()=>globalThis.__STRATA_HOST__),'/app/stratanas','Native API prefix did not load');
     const setup=await page.evaluate(async()=>{const r=await fetch('/api/setup');return {status:r.status,body:await r.json()};});
-    assert.equal(setup.status,200);assert.equal(setup.body.app.version,'0.2.32');
+    assert.equal(setup.status,200);assert.equal(setup.body.app.version,'0.2.33');
     const first=page.locator('.fnos-first-visit');await first.waitFor();
     await first.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();
     await first.locator('img').evaluate(i=>i.decode());
@@ -31,11 +31,12 @@ const server=http.createServer((req,res)=>{
     await page.locator('.setupmodal').waitFor({state:'hidden',timeout:30000});
     await page.route('**/native/ads', route=>route.fulfill({json:{slides:[]}}));
     await page.reload();
-    const carousel=page.locator('.fnos-carousel');
-    await carousel.locator('img').waitFor();
-    assert.equal(await carousel.locator('a').count(),0);
+    const carousel=page.locator('.nav .fnos-carousel');
+    await carousel.locator('.fnos-carousel__slide[aria-hidden="false"] img').waitFor();
+    await carousel.locator('.fnos-carousel__slide[aria-hidden="false"]').getByAltText('Basalt 飞牛版介绍').waitFor({timeout:4500});
+    assert.equal(await carousel.locator('.fnos-carousel__slide[aria-hidden="false"] a').count(),0);
     await carousel.getByRole('button',{name:'Basalt 飞牛版介绍'}).click();
-    await carousel.getByAltText('Basalt 飞牛版介绍').evaluate(img=>img.decode());
+    await carousel.locator('.fnos-carousel__slide[aria-hidden="false"]').getByAltText('Basalt 飞牛版介绍').evaluate(img=>img.decode());
     await page.unroute('**/native/ads');
     await page.route('**/native/ads', route=>route.fulfill({json:{slides:[
       {image:'/app/stratanas/fnos/promos/basalt.jpg',href:'https://example.org/',alt:'广告链接'},
@@ -46,8 +47,8 @@ const server=http.createServer((req,res)=>{
     assert.equal(await ad.getAttribute('target'),'_blank');
     assert.equal(await ad.getAttribute('href'),'https://example.org/');
     await carousel.getByRole('button',{name:'无链接广告'}).click();
-    await carousel.getByAltText('无链接广告').waitFor();
-    assert.equal(await carousel.locator('a').count(),0);
+    await carousel.locator('.fnos-carousel__slide[aria-hidden="false"]').getByAltText('无链接广告').waitFor();
+    assert.equal(await carousel.locator('.fnos-carousel__slide[aria-hidden="false"] a').count(),0);
     await page.unroute('**/native/ads');
     await page.route('**/native/ads', route=>route.fulfill({json:{slides:[]}}));
     const icon=page.locator('svg.st-icon use').first();await icon.waitFor({state:'attached'});
@@ -74,8 +75,21 @@ const server=http.createServer((req,res)=>{
     await page.goto(url+'#/chat');
     const supportLink=page.locator('.fnos-support-link');
     await supportLink.waitFor({timeout:10000});
-    assert.ok(await supportLink.evaluate(el=>el.previousElementSibling?.getAttribute('href')?.includes('monitor') && el.nextElementSibling?.querySelector('.nav__more')!==null));
+    assert.ok(await supportLink.evaluate(el=>el.nextElementSibling?.querySelector('.nav__more')!==null));
+    const more=page.locator('.nav__more');
+    await more.click();
+    const menu=page.getByRole('menu');
+    await menu.getByRole('menuitem',{name:/监控|Monitor/}).waitFor();
+    await menu.getByRole('menuitem',{name:/下载|Downloads/}).click();
+    const downloads=page.getByRole('dialog',{name:/下载|Downloads/});
+    await downloads.waitFor();
+    await downloads.getByRole('button',{name:/关闭|Close/}).last().click();
     await supportLink.click();
+    await page.locator('.fnos-settings-index .fnos-carousel').waitFor();
+    await page.getByRole('tab',{name:/^(外观|Appearance)$/}).click();
+    await page.getByText('页面缩放',{exact:true}).waitFor();
+    await page.getByText('阅读字号',{exact:true}).waitFor();
+    assert.equal(await page.getByText(/自动检查更新|Check for updates automatically/).count(),0);
     await page.locator('.fnos-support-card').first().waitFor({timeout:10000});
     await page.getByRole('tab',{name:'使用教程',exact:true}).click();
     const guide=page.locator('.fnos-guide');await guide.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();

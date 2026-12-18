@@ -22,7 +22,6 @@ export function NasPage({page,onClose}:{page:'tutorial'|'support';onClose?:()=>v
       ['alipay','支付宝赞赏','感谢你的支持与陪伴。'],
       ['contact','交流与合作','使用建议、沟通交流与合作。'],
     ].map(([file,title,description])=><section className="fnos-support-card" key={file}><h3>{title}</h3><p className="fnos-muted">{description}</p><img src={`${assetBase}/support/${file}.png`} alt={`${title}二维码`}/></section>)}</div>
-    <p className="fnos-muted fnos-note">赞赏完全自愿，不影响任何功能。此处赞赏支持飞牛适配与维护，不代表上游 Strata 官方收款。</p>
   </section>;
   if(error)return <p role="alert">{error}</p>;
   if(!steps.length)return <p role="status">正在加载使用教程…</p>;

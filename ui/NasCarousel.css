@@ -1,6 +1,13 @@
 .fnos-carousel { position: relative; margin: 6px 0; aspect-ratio: 2.1; border-radius: 7px; overflow: hidden; background: var(--panel, #eef0f5); }
-.fnos-carousel > a, .fnos-carousel img { width: 100%; height: 100%; display: block; }
+.fnos-carousel__slide > a, .fnos-carousel img { width: 100%; height: 100%; display: block; }
 .fnos-carousel img { object-fit: cover; }
 .fnos-carousel__pages { display: flex; gap: 7px; position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); padding: 4px 6px; background: #0008; border-radius: 12px; }
 .fnos-carousel__pages button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: #fff8; cursor: pointer; }
 .fnos-carousel__pages button[aria-pressed="true"] { background: white; }
+
+.fnos-carousel__track { display: flex; width: 100%; height: 100%; transition: transform 420ms ease; }
+.fnos-carousel__slide { flex: 0 0 100%; width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) { .fnos-carousel__track { transition: none; } }
+.fnos-settings-index { min-width: 0; }
+.fnos-settings-index .fnos-carousel { margin: 12px 4px 0; }
+@media (max-width: 720px) { .fnos-settings-index .fnos-carousel { max-width: 178px; } }
