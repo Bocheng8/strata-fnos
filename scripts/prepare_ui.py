@@ -108,6 +108,8 @@ def prepare(source, native=False):
         replace_once(photos,"if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('Attach a PNG, JPEG or WebP picture. Other images can be opened in preview.');file=await shrinkPicture(file);","file=await prepareNasChatPhoto(file);")
         composer=source/'src/components/ComposerControls.tsx'
         replace_once(composer,'png|jpe?g|webp|gif|svg|bmp','png|jpe?g|webp|heic|heif|gif|svg|bmp')
+        chat=source/'src/screens/Chat.tsx'
+        replace_once(chat,'noModelNotice(nativeState(), { libraryLoaded: !!loaded })','noModelNotice(nativeState(), { remote: !!getState().remoteModel, libraryLoaded: !!loaded })')
         sidebar.write_text(
             sidebar.read_text(encoding='utf-8').replace("import { SidebarUpdateCard } from '../components/SidebarUpdateCard';\n", ''),
             encoding='utf-8',

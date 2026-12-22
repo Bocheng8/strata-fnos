@@ -21,10 +21,11 @@ def apply_managed_updates(runtime):
     patch(index,"  if (path === '/api/engine/first-run' && method === 'GET') {",
           f"  if (path === '/api/engine/first-run' && method === 'GET') return json(res, 200, {{status:'unavailable',gpus:[],message:{message}}});\n  if (path === '/api/engine/first-run' && method === 'GET') {{")
     # Reject before native job creation, including calls from a cached frontend.
-    patch(index,"return json(res,202,native.operation(body.kind,body.args));}",
-          f"if(['update-engine','update-strata'].includes(body.kind))return error(res,403,{message});return json(res,202,native.operation(body.kind,body.args));}}")
-    patch(host/'control-runtime.mjs',"    const result = await base(args, options);",
-          f"    if(args[0]==='update')throw new Error({message});\n    const result = await base(args, options);")
+    operation="return json(res,202,await native.operation(body.kind,body.args));}"
+    patch(index,operation,
+          f"if(['update-engine','update-strata'].includes(body.kind))return error(res,403,{message});"+operation)
+    patch(host/'control-runtime.mjs',"      const result = await base(args, options);",
+          f"      if(args[0]==='update')throw new Error({message});\n      const result = await base(args, options);")
     # Only the FPK's Control is used; settings and engines stay in their data directory.
     control_host=host/'control-runtime.mjs'
     patch(control_host,"...(updated ? [updated] : [])", "")
