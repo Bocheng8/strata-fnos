@@ -3,20 +3,49 @@ const {chromium}=require('../.ci-tools/node_modules/playwright');
 const base=path.resolve('evidence/native'),env=JSON.parse(fs.readFileSync(base+'/env.json'));
 // Test-only HTTP bridge emulates fnOS forwarding to app.sock. No desktop/VNC/container involved.
 const server=http.createServer((req,res)=>{
+  if(req.url==='/test-desktop'){
+    res.writeHead(200,{'content-type':'text/html'});
+    return res.end('<iframe src="/app/stratanas/"></iframe>');
+  }
   const r=http.request({socketPath:env.TRIM_APPDEST+'/app.sock',path:req.url,method:req.method,headers:{...req.headers,host:'gateway.internal','x-trim-userid':'1000','x-trim-isadmin':'true','sec-fetch-site':''}},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});
   req.pipe(r);r.on('error',e=>{res.writeHead(502);res.end(String(e));});res.on('close',()=>r.destroy());
 });
 (async()=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const url=`http://127.0.0.1:${server.address().port}/app/stratanas/`;
-  const browser=await chromium.launch({headless:true});
+  const browser=await chromium.launch({headless:true,args:[
+    '--no-proxy-server','--host-resolver-rules=MAP strata-nas.test 127.0.0.1',
+  ]});
   try{
     const context=await browser.newContext({viewport:{width:1920,height:1080},locale:'zh-CN'}),page=await context.newPage();
+    const httpPage=await context.newPage();
+    const httpRoot=`http://strata-nas.test:${server.address().port}`;
+    await httpPage.goto(httpRoot+'/test-desktop');
+    const httpFrame=httpPage.frame({url:httpRoot+'/app/stratanas/'});
+    assert.ok(httpFrame);
+    assert.equal(await httpFrame.evaluate(()=>isSecureContext),false);
+    assert.match(await httpFrame.evaluate(()=>crypto.randomUUID()),/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+    assert.equal(await httpPage.evaluate(()=>typeof crypto.randomUUID),'undefined');
+    const photo='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XK9sAAAAASUVORK5CYII=';
+    const uploaded=await httpFrame.evaluate(async base64=>{
+      const bytes=Uint8Array.from(atob(base64),ch=>ch.charCodeAt(0));
+      const token=document.querySelector('meta[name="strata-token"]').content;
+      const response=await fetch('/api/chat/upload?sessionId=fnos-picture-test&name=photo.png',{
+        method:'POST',headers:{'content-type':'image/png','x-strata-token':token},body:bytes,
+      });
+      if(!response.ok)throw Error(`${response.status} ${await response.text()}`);
+      const {files}=await response.json();
+      const picture=await fetch(files[0].url);
+      if(!picture.ok)throw Error(`Picture retrieval returned ${picture.status}`);
+      return btoa(String.fromCharCode(...new Uint8Array(await picture.arrayBuffer())));
+    },photo);
+    assert.equal(uploaded,photo);
+    await httpPage.close();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url,{waitUntil:'domcontentloaded'});
     assert.equal(await page.evaluate(()=>globalThis.__STRATA_HOST__),'/app/stratanas','Native API prefix did not load');
     const setup=await page.evaluate(async()=>{const r=await fetch('/api/setup');return {status:r.status,body:await r.json()};});
-    assert.equal(setup.status,200);assert.equal(setup.body.app.version,'0.2.33');
+    assert.equal(setup.status,200);assert.equal(setup.body.app.version,'0.2.37');
     const first=page.locator('.fnos-first-visit');await first.waitFor();
     await first.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();
     await first.locator('img').evaluate(i=>i.decode());

@@ -102,6 +102,12 @@ def prepare(source, native=False):
     shutil.copy2(ROOT/'ui/NasPages.css',source/'src/components/NasPages.css')
     shutil.copytree(ROOT/'ui/public',source/'public/fnos',dirs_exist_ok=True)
     if native:
+        shutil.copy2(ROOT/'ui/NasChatPhoto.ts',source/'src/lib/NasChatPhoto.ts')
+        photos=source/'src/lib/chat-photos.ts'
+        replace_once(photos,"import { useSyncExternalStore } from 'react';", "import { useSyncExternalStore } from 'react';\nimport { prepareNasChatPhoto } from './NasChatPhoto';")
+        replace_once(photos,"if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('Attach a PNG, JPEG or WebP picture. Other images can be opened in preview.');file=await shrinkPicture(file);","file=await prepareNasChatPhoto(file);")
+        composer=source/'src/components/ComposerControls.tsx'
+        replace_once(composer,'png|jpe?g|webp|gif|svg|bmp','png|jpe?g|webp|heic|heif|gif|svg|bmp')
         sidebar.write_text(
             sidebar.read_text(encoding='utf-8').replace("import { SidebarUpdateCard } from '../components/SidebarUpdateCard';\n", ''),
             encoding='utf-8',

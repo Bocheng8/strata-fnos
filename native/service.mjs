@@ -156,6 +156,10 @@ const server=http.createServer(async(req,res)=>{
   }
   const proxy=http.request({host:'127.0.0.1',port:hostPort,path:upstreamPath,method:req.method,headers:upstreamHeaders(req)},response=>{
     const headers={...response.headers};if(headers.location?.startsWith('/'))headers.location=PREFIX+headers.location;
+    // HTTP browsers may omit Sec-Fetch-Site. Preserve the app referrer for
+    // same-origin POSTs so the gateway can authenticate their source even when
+    // fnOS rewrites Host. The referrer is still suppressed for external sites.
+    if(sub==='/' && /^text\/html\b/i.test(headers['content-type']||''))headers['referrer-policy']='same-origin';
     res.writeHead(response.statusCode,headers);response.pipe(res);
   });
   proxy.on('error',()=>{if(!res.headersSent){if(sub==='/')staticFile(res,path.join(config.app,'public'),'index.html');else json(res,503,{error:'Strata 正在启动，请稍后刷新。'});}else res.destroy();});

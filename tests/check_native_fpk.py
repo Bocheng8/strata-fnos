@@ -2,10 +2,12 @@
 import hashlib
 import json
 from pathlib import Path
+import sys
 import tarfile
 
 ROOT=Path(__file__).resolve().parents[1]
-with tarfile.open(ROOT/'stratanas.fpk') as outer:
+package=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'stratanas.fpk'
+with tarfile.open(package) as outer:
     names=outer.getnames()
     assert 'META-INF/signature.json' in names
     checksums=json.load(outer.extractfile('META-INF/checksums.json'))
@@ -15,7 +17,7 @@ with tarfile.open(ROOT/'stratanas.fpk') as outer:
             for block in iter(lambda:f.read(4*1024*1024),b''):digest.update(block)
         assert digest.hexdigest()==item['sha256'],item['path']
     fields={k.strip():v.strip() for line in outer.extractfile('manifest').read().decode().splitlines() if '=' in line for k,v in [line.split('=',1)]}
-    assert fields['appname']=='stratanas' and fields['version']=='0.2.33'
+    assert fields['appname']=='stratanas' and fields['version']=='0.2.37'
     assert fields['maintainer']=='strata' and fields['distributor']=='伯承'
     assert 'install_dep_apps' not in fields
     resources=json.load(outer.extractfile('config/resource'));assert 'docker-project' not in resources
@@ -34,6 +36,9 @@ with tarfile.open(ROOT/'stratanas.fpk') as outer:
             if item.name.endswith('public/fnos/guide.json'):
                 guide=app.extractfile(item).read().decode()
                 assert '容器显卡支持' not in guide and '/authorized' not in guide
+            if item.name.endswith('public/fnos/native-prefix.js'):
+                bootstrap=app.extractfile(item).read().decode().replace('\r\n','\n')
+                assert bootstrap.startswith((ROOT/'ui/NativePrefix.js').read_text(encoding='utf-8'))
     assert any(n.endswith('native-runtime.tar.gz') for n in found)
     assert any(n.endswith('native/gpu.mjs') for n in found)
     for banner in ('radiance.jpg','basalt.jpg'):
@@ -44,5 +49,5 @@ with tarfile.open(ROOT/'native-runtime.tar.gz') as runtime:
     for name in ['node/node','control/python/bin/python3.12','bin/chromium','abi/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2']:
         assert runtime.getmember(name).mode&0o111,name
     metadata=json.load(runtime.extractfile('native-runtime-manifest.json'))
-    assert metadata['upstream']=='0.2.33' and metadata['control']=='0.1.83' and metadata['realEngine']
+    assert metadata['upstream']=='0.2.37' and metadata['control']=='0.1.89' and metadata['realEngine']
 print('PASS: signed FPK checksums, native resources, package identity, iframe gateway, complete runtime and POSIX executable permissions')
