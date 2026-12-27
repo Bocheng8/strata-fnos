@@ -29,13 +29,9 @@ def apply_managed_updates(runtime):
     patch(control_host,"...(updated ? [updated] : [])", "")
     # Keep upstream engine checks, signature validation and model-install acquisition.
     updater=runtime/'control/strata_control/updater.py'
-    for line in (
-        'def run_update(ctx: Context, *, engine: bool = True, control: bool = True, app: bool = False, want_engine: bool = False) -> dict:',
-        'def update_control(ctx: Context, feed: feedmod.Feed, state: State) -> dict:',
-    ):
+    for name in ('run_update', 'update_control'):
         # A wrapper keeps the upstream function's docstring and implementation intact.
-        name=line.split('(')[0].split()[-1]
-        patch(updater,line,line.replace('def '+name+'(','def _upstream_'+name+'('))
+        patch(updater,'def '+name+'(','def _upstream_'+name+'(')
         wrapper=f'\n\ndef {name}(*args, **kwargs):\n'
         if name=='run_update':
             wrapper+=f'    if kwargs.get("control", True) or kwargs.get("app", False):\n        raise RuntimeError({message})\n'
