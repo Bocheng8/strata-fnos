@@ -2,11 +2,10 @@ name: Native fnOS build and verification
 on:
   workflow_dispatch:
   push:
-    branches: [main, build/fnos-0.2.44-files]
+    branches: [main]
     paths: ['upstream.lock.json', 'native/**', 'ui/**', 'scripts/**', 'tests/native*', '.github/workflows/native.yml']
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: strata-native
   cancel-in-progress: true
@@ -22,26 +21,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Reuse unchanged verified runtime for browser test correction
-        uses: actions/download-artifact@v4
-        with:
-          name: native-offline-runtime
-          run-id: 52074647884
-          github-token: ${{ github.token }}
       - name: Assemble original runtime and native frontend
         id: runtime
-        run: |
-          python3 - <<'PY'
-          import tarfile,hashlib,json
-          from pathlib import Path
-          assert hashlib.sha256(Path('native-runtime.tar.gz').read_bytes()).hexdigest()==Path('native-runtime.sha256').read_text().strip()
-          with tarfile.open('native-runtime.tar.gz') as t:t.extractall('.native-build/runtime',filter='data')
-          lock=json.loads(Path('upstream.lock.json').read_text())
-          runtime=json.loads(Path('.native-build/runtime/native-runtime-manifest.json').read_text())
-          assert runtime['hostCommit']==lock['nativeHost']['commit'] and runtime['control']==lock['nativeControl']['version']
-          with tarfile.open(lock['nativeHost']['archive']) as t:t.extractall('.native-build/source',filter='data')
-          PY
-          python3 scripts/prepare_ui.py .native-build/source/app/host --native
+        run: python3 scripts/build_native_runtime.py
       - name: Prepare native package
         run: python3 scripts/build_fpk.py
       - name: Verify historical engine and filesystem regressions
