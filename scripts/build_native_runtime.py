@@ -35,9 +35,13 @@ def main():
     assert hashlib.sha256(control_archive.read_bytes()).hexdigest()==control['sha256'],'Control checksum mismatch'
     control_stage=WORK/'control-update';control_stage.mkdir(exist_ok=True)
     with tarfile.open(control_archive) as t:t.extractall(control_stage,filter='data')
-    control_root=next(p.parent for p in control_stage.rglob('BUNDLE.json') if (p.parent/'strata.py').exists())
+    control_root=next(p.parent for p in control_stage.rglob('strata.py') if (p.parent/'python/bin/python3').exists())
+    if (control_root/'VERSION').read_text().strip()!=control['version']:
+        raise ValueError('Official Control VERSION differs from lock file')
     (output/'control').rename(WORK/'control-from-appimage')
     shutil.copytree(control_root,output/'control',symlinks=True)
+    if not (output/'control/BUNDLE.json').exists():
+        (output/'control/BUNDLE.json').write_text(json.dumps({'version':control['version']}))
     print('Official resource layout:',sorted(p.name for p in resources.iterdir()),flush=True)
     # Carry optional upstream engine payload, when shipped, without activating a wrong GPU engine.
     for name in ('engine-bundle','licenses'):
