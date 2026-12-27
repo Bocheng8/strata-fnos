@@ -76,7 +76,7 @@ const server=http.createServer((req,res)=>{
     await picker.getByRole('button',{name:'📁 '+path.join(base,'models'),exact:true}).click();
     await picker.getByRole('button',{name:'📁 ui-skill',exact:true}).click();
     await picker.getByRole('button',{name:'使用所选路径',exact:true}).click();
-    await page.getByRole('heading',{name:'ui-skill',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Ui skill',exact:true}).waitFor();
     assert.ok(fs.existsSync(path.join(base,'data/workspace/skills/ui-skill/SKILL.md')));
     await page.goto(url+'#/models/local');
     await page.getByRole('button',{name:/^(选择文件夹|Choose folder)$/}).click();
