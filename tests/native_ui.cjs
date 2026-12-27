@@ -120,7 +120,7 @@ const server=http.createServer((req,res)=>{
         await engines.getByLabel('选择已下载的引擎包').waitFor();
         await page.route('**/api/updates/check',r=>r.fulfill({json:{engine:{status:'available',canInstall:true,latestVersion:'0.1.96',message:'Official signed test offer'}}}));
         await engines.getByRole('button',{name:'检查官方引擎更新'}).click();
-        await engines.getByRole('button',{name:'在线下载并更新引擎'}).waitFor();
+        await engines.getByText(/Official signed test offer/).waitFor();
         assert.equal(await engines.getByRole('button',{name:'在线下载并更新引擎'}).isEnabled(),true);
         await page.unroute('**/api/updates/check');
         const panel=page.locator('.fnos-mirrors:visible').first();
