@@ -9,7 +9,17 @@ export function NasEngineImport() {
     const [job, setJob] = useState<NativeJob | null>(null);
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState('');
+    const [checking, setChecking] = useState(false);
+    const [offer, setOffer] = useState<{message?: string; installedVersion?: string; latestVersion?: string; canInstall?: boolean} | null>(null);
     const running = job?.state === 'running';
+
+    useEffect(() => {
+        const controller = new AbortController();
+        void fetch('/api/engine/job', {signal: controller.signal}).then(async response => {
+            if (response.ok) { const body = await response.json(); if (!controller.signal.aborted) setJob(body.job); }
+        }).catch(() => {});
+        return () => controller.abort();
+    }, []);
 
     useEffect(() => {
         if (!job || job.state !== 'running') return;
@@ -48,9 +58,39 @@ export function NasEngineImport() {
         }
     }
 
+    async function checkOnline() {
+        setChecking(true); setError('');
+        try {
+            const response = await fetch('/api/updates/check');
+            const body = await response.json();
+            if (!response.ok) throw Error(body.error || '无法读取官方引擎更新信息。');
+            setOffer(body.engine);
+        } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+        finally { setChecking(false); }
+    }
+
+    async function updateOnline() {
+        setUploading(true); setError('');
+        try {
+            const response = await fetch('/api/native/operations', {
+                method: 'POST', headers: {'content-type': 'application/json'},
+                body: JSON.stringify({kind: 'update-engine', args: {}}),
+            });
+            const body = await response.json();
+            if (!response.ok) throw Error(body.error || '无法启动引擎更新。');
+            setJob(body as NativeJob); setOffer(null);
+        } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+        finally { setUploading(false); }
+    }
+
     const activeModel = Boolean(native?.instances?.length);
-    return <section className="stack stack--sm fnos-engine-import" aria-label="手动导入推理引擎">
-        <strong>推理引擎 · 手动导入</strong>
+    return <section className="stack stack--sm fnos-engine-import" aria-label="推理引擎更新">
+        <strong>推理引擎</strong>
+        <p className="small muted">NAS 可直接下载适配显卡的官方签名引擎。下载需要访问 GitHub，HF 镜像仅用于模型下载。Strata 本体和 Control 通过飞牛应用中心更新。</p>
+        <div className="row"><button type="button" className="st-btn" disabled={checking || uploading || running} onClick={() => void checkOnline()}>{checking ? '正在检查…' : '检查官方引擎更新'}</button>
+            <button type="button" className="st-btn st-btn--primary" disabled={!offer?.canInstall || checking || uploading || running || activeModel} onClick={() => void updateOnline()}>在线下载并更新引擎</button></div>
+        {offer && <p className="small" role="status">{offer.installedVersion ? `当前 ${offer.installedVersion}。` : ''}{offer.latestVersion ? `官方版本 ${offer.latestVersion}。` : ''}{offer.message}</p>}
+        <strong className="small">离线导入</strong>
         <p className="small muted">下载适合 NAS 显卡和 Linux x86_64 的官方签名引擎包，然后在这里导入原始压缩包。通过签名、文件和兼容性校验后才会安装。</p>
         <a href={releaseUrl} target="_blank" rel="noopener noreferrer">打开官方引擎下载页</a>
         <label>选择已下载的引擎包

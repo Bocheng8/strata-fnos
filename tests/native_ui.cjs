@@ -40,12 +40,23 @@ const server=http.createServer((req,res)=>{
       return btoa(String.fromCharCode(...new Uint8Array(await picture.arrayBuffer())));
     },photo);
     assert.equal(uploaded,photo);
+    const photoSource=require('node:module').stripTypeScriptTypes(fs.readFileSync('ui/NasChatPhoto.ts','utf8'));
+    const normalized=await httpFrame.evaluate(async ({source,base64})=>{
+      const {prepareNasChatPhoto}=await import('data:text/javascript,'+encodeURIComponent(source));
+      const bytes=Uint8Array.from(atob(base64),char=>char.charCodeAt(0));
+      const original=await prepareNasChatPhoto(new File([bytes],'手机照片.png',{type:''}));
+      const padded=new Uint8Array(2*1024*1024+1);padded.set(bytes);
+      const large=await prepareNasChatPhoto(new File([padded],'截图.png',{type:'image/png'}));
+      return {original:original.type,large:large.type,size:large.size};
+    },{source:photoSource,base64:photo});
+    assert.equal(normalized.original,'image/png');assert.equal(normalized.large,'image/jpeg');
+    assert.ok(normalized.size>0&&normalized.size<=2*1024*1024);
     await httpPage.close();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url,{waitUntil:'domcontentloaded'});
     assert.equal(await page.evaluate(()=>globalThis.__STRATA_HOST__),'/app/stratanas','Native API prefix did not load');
     const setup=await page.evaluate(async()=>{const r=await fetch('/api/setup');return {status:r.status,body:await r.json()};});
-    assert.equal(setup.status,200);assert.equal(setup.body.app.version,'0.2.37');
+    assert.equal(setup.status,200);assert.equal(setup.body.app.version,'0.2.44');
     const first=page.locator('.fnos-first-visit');await first.waitFor();
     await first.getByRole('heading',{name:'欢迎使用 Strata'}).waitFor();
     await first.locator('img').evaluate(i=>i.decode());
@@ -58,6 +69,24 @@ const server=http.createServer((req,res)=>{
       if(!await page.locator('.setupmodal').isVisible())break;
     }
     await page.locator('.setupmodal').waitFor({state:'hidden',timeout:30000});
+    await page.goto(url+'#/skills');
+    await page.getByRole('button',{name:/^(添加技能|Add skill)$/}).first().click();
+    const picker=page.getByRole('dialog',{name:'选择 NAS 文件或文件夹'});
+    await picker.waitFor();
+    await picker.getByRole('button',{name:'📁 '+path.join(base,'models'),exact:true}).click();
+    await picker.getByRole('button',{name:'📁 ui-skill',exact:true}).click();
+    await picker.getByRole('button',{name:'使用所选路径',exact:true}).click();
+    await page.getByRole('heading',{name:'ui-skill',exact:true}).waitFor();
+    assert.ok(fs.existsSync(path.join(base,'data/workspace/skills/ui-skill/SKILL.md')));
+    await page.goto(url+'#/models/local');
+    await page.getByRole('button',{name:/^(选择文件夹|Choose folder)$/}).click();
+    await picker.waitFor();
+    await picker.getByRole('button',{name:'📁 '+path.join(base,'models'),exact:true}).click();
+    await picker.getByRole('button',{name:'使用所选路径',exact:true}).click();
+    await picker.waitFor({state:'hidden'});
+    await assert.doesNotReject(()=>page.locator('.use-files input').first().waitFor());
+    await page.waitForFunction(expected=>document.querySelector('.use-files input')?.value===expected,path.join(base,'models'));
+    await page.goto(url+'#/chat');
     await page.route('**/native/ads', route=>route.fulfill({json:{slides:[]}}));
     await page.reload();
     const carousel=page.locator('.nav .fnos-carousel');
@@ -87,7 +116,13 @@ const server=http.createServer((req,res)=>{
     for(const route of ['chat','models','serving','monitor','settings']){
       await page.goto(url+'#/'+route);await page.waitForTimeout(1500);
       if(route==='models'){
-        await page.getByRole('region',{name:'手动导入推理引擎'}).getByLabel('选择已下载的引擎包').waitFor();
+        const engines=page.getByRole('region',{name:'推理引擎更新'});
+        await engines.getByLabel('选择已下载的引擎包').waitFor();
+        await page.route('**/api/updates/check',r=>r.fulfill({json:{engine:{status:'available',canInstall:true,latestVersion:'0.1.96',message:'Official signed test offer'}}}));
+        await engines.getByRole('button',{name:'检查官方引擎更新'}).click();
+        await engines.getByRole('button',{name:'在线下载并更新引擎'}).waitFor();
+        assert.equal(await engines.getByRole('button',{name:'在线下载并更新引擎'}).isEnabled(),true);
+        await page.unroute('**/api/updates/check');
         const panel=page.locator('.fnos-mirrors:visible').first();
         await panel.locator('summary').click({timeout:10000});
         await panel.getByText(/HF 镜像仅用于模型下载/).waitFor();

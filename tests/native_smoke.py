@@ -76,10 +76,10 @@ if previous_key:
     assert json.loads((BASE/'data/state/data/state.json').read_text())['serving']['apiKey']==previous_key
     assert (BASE/'models/.upgrade-model').read_text()=='model preserved'
     assert (BASE/'data/workspace/.upgrade-workspace').read_text()=='workspace preserved'
-    print('PASS: in-place signed 0.2.29-1 to 0.2.37 upgrade; API key, authorized models and workspace retained')
+    print('PASS: in-place signed 0.2.29-1 to 0.2.44 upgrade; API key, authorized models and workspace retained')
 
 assert Path(setup['app']['modelsDir']).resolve()==(BASE/'models').resolve(),setup['app']
-assert setup['app']['version']=='0.2.37'
+assert setup['app']['version']=='0.2.44'
 page=request()[1];token=re.search(rb'name="strata-token" content="([^"]+)"',page).group(1).decode()
 assert b'/app/stratanas/assets/' in page and b'native-prefix.js' in page
 gateway={'Host':'local-gateway','Origin':'http://nas.test:5666','X-Trim-Userid':'1000','X-Trim-Isadmin':'true'}
@@ -100,13 +100,30 @@ print('PASS: gateway JS/CSS GET and HEAD, rewritten Host, no Fetch Metadata, pro
 h={'x-strata-token':token,'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'}
 assert request('/api/serving','PATCH',{'generateKey':True},{'Origin':'http://nas.test','Sec-Fetch-Site':'same-origin'})[0]==403,'Host launch token guard was bypassed'
 assert request('/api/serving','PATCH',{'generateKey':True},h)[0]==200
-check=json.loads(request('/api/updates/check')[1])
-assert all(check[k]['canInstall'] is False and '飞牛应用中心' in check[k]['message'] for k in ('strata','engine'))
-for kind in ('update-engine','update-strata'):
-    status,body=request('/api/native/operations','POST',{'kind':kind},h)
-    assert status==403 and '飞牛应用中心' in body.decode(),(status,body)
+status,body=request('/api/native/operations','POST',{'kind':'update-strata'},h)
+assert status==403 and '飞牛应用中心' in body.decode(),(status,body)
 assert request('/api/engine/from-file','POST',{}, {**h,'x-file-name':'control.exe'})[0]==400
-assert json.loads(request('/api/engine/first-run')[1])['status']=='unavailable'
+
+fh={**gateway,'Referer':'http://nas.test:5666/app/stratanas/','X-Strata-Files':'1'}
+assert request('/native/files')[0]==403
+roots=json.loads(request('/native/files',headers=fh)[1])
+assert str(BASE/'models') in [entry['path'] for entry in roots['entries']]
+assert request('/native/files?path='+str(BASE/'unauthorized'),headers=fh)[0]==400
+skill=BASE/'models/regression-skill';skill.mkdir(exist_ok=True)
+(skill/'SKILL.md').write_text('---\nname: regression-skill\ndescription: Integration test skill\n---\nSay that the NAS skill was read.\n')
+status,body=request('/api/skills/add','POST',{'path':str(skill)},h)
+assert status==200,(status,body)
+assert (BASE/'data/workspace/skills/regression-skill/SKILL.md').read_text()==(skill/'SKILL.md').read_text()
+assert request('/api/skills/add','POST',{'path':str(skill)},h)[0]==400,'Duplicate skills must not overwrite existing files'
+assert request('/api/workspaces/pick','POST',{'path':str(BASE/'models')},h)[0]==200
+assert request('/api/workspaces/pick','POST',{'path':str(BASE/'unauthorized')},h)[0]==403
+assert request('/api/skills/add','POST',{'path':str(BASE/'unauthorized')},h)[0]==403
+link=skill/'outside';link.symlink_to(BASE/'unauthorized',target_is_directory=True)
+assert request('/api/skills/add','POST',{'path':str(skill)},h)[0]==400
+link.unlink()
+ui_skill=BASE/'models/ui-skill';ui_skill.mkdir(exist_ok=True)
+(ui_skill/'SKILL.md').write_text('---\nname: ui-skill\ndescription: Browser selected skill\n---\nUse the NAS skill.\n')
+print('PASS: authorized NAS directory browser, workspace selection, actual skill import, duplicate and escaping symlink refusal')
 
 assert request('/api/storage/models-directory','POST',{'directory':str(BASE/'unauthorized')},h)[0]==403
 assert request('/api/native/directory','POST',{'directory':str(BASE/'unauthorized')},h)[0]==403

@@ -102,6 +102,22 @@ def prepare(source, native=False):
     shutil.copy2(ROOT/'ui/NasPages.css',source/'src/components/NasPages.css')
     shutil.copytree(ROOT/'ui/public',source/'public/fnos',dirs_exist_ok=True)
     if native:
+        shutil.copy2(ROOT/'ui/NasFolderPicker.tsx',source/'src/components/FolderPathDialog.tsx')
+        picker=source/'src/lib/folder-pick.ts'
+        replace_once(picker,"  try { return await api.post<T>(url, {}); }", "  const picked = await askForFolderPath(url.includes('/skills/') ? '请选择含有 SKILL.md 的技能文件夹。' : '请选择 NAS 上的工作文件夹。');\n  if (!picked) return { cancelled: true };\n  try { return await api.post<T>(url, { path: picked }); }")
+        skills=source/'src/screens/Skills.tsx'
+        text=skills.read_text(encoding='utf-8')
+        start=text.index('        if (!pageIsOnThisComputer(window.location.hostname))')
+        end=text.index('        const result =',start)
+        skills.write_text((text[:start]+text[end:]).replace('pageIsOnThisComputer, ', ''),encoding='utf-8')
+        for name in ('UseModelFiles.tsx','NativeLocalModel.tsx','ModelsFolderDialog.tsx'):
+            target=source/'src/components'/name
+            text=target.read_text(encoding='utf-8')
+            text="import { askForFolderPath } from '../lib/folder-pick';\n"+text
+            anchor='    async function '+("pick(path = '')" if name=='ModelsFolderDialog.tsx' else 'check(path: string)')+' {'
+            if text.count(anchor)!=1:raise ValueError(f'Folder entry changed: {name}')
+            text=text.replace(anchor,anchor+"\n        if (!path.trim()) { const picked = await askForFolderPath('请选择已授权的 NAS 模型文件夹或模型文件。'); if (!picked) return; path = picked; }")
+            target.write_text(text,encoding='utf-8')
         shutil.copy2(ROOT/'ui/NasChatPhoto.ts',source/'src/lib/NasChatPhoto.ts')
         photos=source/'src/lib/chat-photos.ts'
         replace_once(photos,"import { useSyncExternalStore } from 'react';", "import { useSyncExternalStore } from 'react';\nimport { prepareNasChatPhoto } from './NasChatPhoto';")
