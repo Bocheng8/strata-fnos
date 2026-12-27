@@ -18,6 +18,10 @@ def apply_managed_updates(runtime):
     index=host/'index.mjs'
     original="return json(res, 200, await checkComponentUpdates({ control, appUpdater, appVersion: process.env.STRATA_APP_VERSION || null }));"
     patch(index,original,f"{{ const report=await checkComponentUpdates({{ control, appUpdater:null, appVersion:process.env.STRATA_APP_VERSION || null }});return json(res,200,{{...report,strata:{{...{state},installedVersion:process.env.STRATA_APP_VERSION}}}}); }}")
+    patch(host/'updates.mjs','report = await control.updateCheck({ appVersion });',
+          'report = await control.updateCheck({ appVersion, wantEngine:true });')
+    patch(host/'native-control.mjs','control.update({engine:true,control:false,force:true,stopModel:!!gate,',
+          'control.update({engine:true,control:false,wantEngine:true,force:true,stopModel:!!gate,')
     # Reject before native job creation, including calls from a cached frontend.
     operation="return json(res,202,await native.operation(body.kind,body.args));}"
     patch(index,operation,

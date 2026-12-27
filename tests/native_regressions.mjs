@@ -7,6 +7,12 @@ import {browseFiles, validateSkillFolder} from '../native/files.mjs';
 
 const root = path.resolve('.native-build/runtime');
 const {createControl} = await import(pathToFileURL(path.join(root,'host/server/control-runtime.mjs')));
+const {checkComponentUpdates} = await import(pathToFileURL(path.join(root,'host/server/updates.mjs')));
+const offered=await checkComponentUpdates({control:{version:'test',updateCheck:async options=>{
+  assert.equal(options.wantEngine,true,'A new NAS without a prepared model must still be offered an engine');
+  return {engine:{status:'install',offered:{version:'test',size:1000}},control:{status:'current'}};
+}}});
+assert.equal(offered.engine.canInstall,true);
 const calls = [];
 const control = createControl({
   control: {dir: path.join(root,'control'), python: 'python3', entry: 'strata.py', bundle: {version:'test'}},
@@ -15,8 +21,9 @@ const control = createControl({
 });
 await control.updateCheck();
 assert.ok(calls.at(-1).includes('--check'));
-await control.update({engine:true,control:false});
+await control.update({engine:true,control:false,wantEngine:true});
 assert.ok(calls.at(-1).includes('--no-control'));
+assert.ok(calls.at(-1).includes('--want-engine'));
 assert.ok(!calls.at(-1).includes('--no-engine'));
 await assert.rejects(control.update({engine:false,control:true}),/飞牛应用中心/);
 assert.equal(calls.length,2,'Blocked Control update must never spawn a subprocess');
