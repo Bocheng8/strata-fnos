@@ -89,7 +89,7 @@ export function validateRequestPaths(req, payload) {
   if (!route.startsWith('/api/')) return;
   const relative = route.startsWith('/api/files/') || route === '/api/workspace/file' || route === '/api/chat/attachments' || route === '/api/timeskip/file';
   for (const [key, value] of url.searchParams) validatePathParameters({[key]:value}, {roots, relative});
-  if (payload !== undefined && /^\/api\/(?:native(?:\/|$)|local-models(?:\/|$)|storage\/|workspaces(?:\/|$)|workspace-search$|files\/|chat\/(?:folder|attachments)$|runtime(?:\/|$)|engine(?:\/|$)|artifacts\/open$|timeskip(?:\/|$)|tasks(?:\/|$)|skills\/add$)/.test(route)) {
+  if (payload !== undefined && /^\/api\/(?:native(?:\/|$)|local-models(?:\/|$)|storage\/|workspaces(?:\/|$)|workspace-search$|files\/|chat\/(?:folder|attachments)$|runtime(?:\/|$)|engine(?:\/|$)|timeskip(?:\/|$)|tasks(?:\/|$)|skills\/add$)/.test(route)) {
     const owned = process.env.STRATA_FNOS_CONTROL_STATE;
     const requestRoots = owned && route.startsWith('/api/native/') ? [...roots, owned] : roots;
     validatePathParameters(payload, {roots:requestRoots, relative});

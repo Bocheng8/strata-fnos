@@ -156,7 +156,8 @@ const server=http.createServer(async(req,res)=>{
     }catch(error){return json(res,403,{error:error.message});}
   }
   // Only model-directory changes are restricted here; original host retains its launch-token/CSRF checks.
-  const pathRoute=/^\/api\/(?:native(?:\/|$)|local-models(?:\/|$)|storage\/|workspaces(?:\/|$)|workspace-search$|files\/|chat\/(?:folder|attachments)$|runtime(?:\/|$)|engine(?:\/|$)|artifacts\/open$|timeskip(?:\/|$)|tasks(?:\/|$)|skills\/add$)/.test(sub);
+  // Artifact paths are virtual /examples assets; its own handler confines real paths to examplesDir.
+  const pathRoute=/^\/api\/(?:native(?:\/|$)|local-models(?:\/|$)|storage\/|workspaces(?:\/|$)|workspace-search$|files\/|chat\/(?:folder|attachments)$|runtime(?:\/|$)|engine(?:\/|$)|timeskip(?:\/|$)|tasks(?:\/|$)|skills\/add$)/.test(sub);
   if(pathRoute&&['POST','PATCH','PUT'].includes(req.method)&&sub!=='/api/engine/from-file'){
     const blocks=[];let length=0;for await(const b of req){length+=b.length;if(length>65536)return json(res,413,{error:'Request too large'});blocks.push(b);}
     const bytes=Buffer.concat(blocks);let payload;try{payload=JSON.parse(bytes);}catch{return json(res,400,{error:'Invalid JSON'});}

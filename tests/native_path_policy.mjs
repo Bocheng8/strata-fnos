@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
-import {assertAuthorizedPath,validatePathParameters,readAuthorizedFile} from '../native/path-policy.mjs';
+import {assertAuthorizedPath,validatePathParameters,validateRequestPaths,readAuthorizedFile} from '../native/path-policy.mjs';
 import {browseFiles} from '../native/files.mjs';
 
 const base=fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(),'strata-file-policy-')));
@@ -45,6 +45,15 @@ try {
   const local=await import(pathToFileURL(path.join(runtime,'host/server/local-models.mjs')));
   const gguf=await import(pathToFileURL(path.join(runtime,'host/server/gguf.mjs')));
   const chat=await import(pathToFileURL(path.join(runtime,'host/server/chat-files.mjs')));
+  const {openArtifact}=await import(pathToFileURL(path.join(runtime,'host/server/artifacts.mjs')));
+  const examples=path.join(base,'examples');fs.mkdirSync(examples);
+  fs.writeFileSync(path.join(examples,'demo.txt'),'preview');
+  validateRequestPaths({url:'/api/artifacts/open'},{path:'/examples/demo.txt',action:'open'});
+  let launched=false;
+  await openArtifact({path:'/examples/demo.txt',action:'open'},{examplesDir:examples,launch:async()=>{launched=true;}});
+  assert.ok(launched,'Virtual preview paths retain their isolated handler');
+  await assert.rejects(openArtifact({path:'/etc/passwd',action:'open'},{examplesDir:examples}),error=>error.status===400);
+  await assert.rejects(openArtifact({path:'/examples/../allowed-other/secret.txt',action:'open'},{examplesDir:examples}),error=>error.status===400);
   assert.throws(()=>local.browseLocalModels(outside));
   assert.throws(()=>local.inspectLocalModel(path.join(allowed,'escape.strata')));
   assert.throws(()=>gguf.readGGUF(path.join(outside,'secret.txt')),denied);

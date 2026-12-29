@@ -13,8 +13,9 @@ export function configure(env=process.env){
   fs.mkdirSync(env.TRIM_PKGETC,{recursive:true});fs.mkdirSync(env.TRIM_PKGVAR,{recursive:true});
   const file=path.join(env.TRIM_PKGETC,'native.json');
   let previous={};try{previous=JSON.parse(fs.readFileSync(file,'utf8'));}catch{}
+  let previousRoot;try{previousRoot=fs.realpathSync(previous.modelRoot);}catch{}
   const config={app:path.resolve(env.TRIM_APPDEST),etc:path.resolve(env.TRIM_PKGETC),run:path.resolve(env.TRIM_PKGVAR),
-    data:fs.existsSync(data)?fs.realpathSync(data):path.resolve(data),roots,modelRoot:roots.includes(previous.modelRoot)?previous.modelRoot:roots[0]||null,
+    data:fs.existsSync(data)?fs.realpathSync(data):path.resolve(data),roots,modelRoot:roots.includes(previousRoot)?previousRoot:roots[0]||null,
     // API remains off until enabled through original Serving.
     apiPort:8787};
   const temporary=file+'.tmp';fs.writeFileSync(temporary,JSON.stringify(config,null,2),{mode:0o600});fs.renameSync(temporary,file);
