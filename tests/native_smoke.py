@@ -104,6 +104,54 @@ status,body=request('/api/native/operations','POST',{'kind':'update-strata'},h)
 assert status==403 and '飞牛应用中心' in body.decode(),(status,body)
 assert request('/api/engine/from-file','POST',{}, {**h,'x-file-name':'control.exe'})[0]==400
 
+# Every old route stays constrained when called directly, without using the picker.
+from urllib.parse import quote
+legacy='/api/local-models/browse'
+status,body=request(legacy+'?directory='+quote(str(BASE/'models')),headers=h)
+assert status==200,(status,body)
+listing=json.loads(body)
+assert listing['parent'] is None and all(str(BASE/'models') in entry['path'] for entry in listing['shortcuts'])
+assert all('/home' not in entry['name'].lower() for entry in listing['shortcuts'])
+for directory in ('/','/etc','/etc/ssh','/tmp','/volume-fake/share',str(BASE/'data'),str(BASE/'unauthorized'),str(BASE/'models')+'/../unauthorized',str(BASE/'models')+'/%2e%2e%2funauthorized',str(BASE/'models')+'/%252e%252e%252funauthorized'):
+    for suffix in ('?directory='+quote(directory,safe=''), '?directory='+quote(str(BASE/'models'),safe='')+'&directory='+quote(directory,safe='')):
+        status,body=request(legacy+suffix,headers=h)
+        assert status==403,(directory,status,body)
+    for route,payload in (
+        ('/api/local-models/inspect',{'path':directory}),
+        ('/api/local-models',{'path':directory}),
+        ('/api/native/local/preview',{'path':directory}),
+        ('/api/native/files/scan',{'path':directory}),
+        ('/api/native/files/verify',{'path':directory}),
+        ('/api/native/operations',{'kind':'install','args':{'nested':{'gguf_files':[directory]}}}),
+        ('/api/workspaces',{'path':directory}),
+        ('/api/chat/folder',{'sessionId':'file-policy','path':directory}),
+    ):
+        status,body=request(route,'POST',payload,h)
+        assert status==403,(route,directory,status,body)
+    for route in ('/api/files/preview','/api/files/raw','/api/files/path','/api/workspace/file'):
+        assert request(route+'?path='+quote(directory,safe=''),headers=h)[0]==403,(route,directory)
+weight=BASE/'models/authorized.strata';weight.write_bytes(b'STRATA\x00\x01'+b'\x00'*24)
+assert request('/api/local-models/inspect','POST',{'path':str(weight)},h)[0]==200
+weight.unlink()
+outside=BASE/'unauthorized';(outside/'secret.txt').write_text('HOST-ONLY-DO-NOT-EXPOSE')
+escape=BASE/'models/escape';escape.symlink_to(outside,target_is_directory=True)
+status,body=request(legacy+'?directory='+quote(str(escape),safe=''),headers=h)
+assert status==403 and b'HOST-ONLY' not in body
+assert all(entry['name']!='escape' for entry in json.loads(request(legacy+'?directory='+quote(str(BASE/'models'),safe=''),headers=h)[1])['entries'])
+owned=BASE/'data/workspace';(owned/'allowed.txt').write_text('Authorized workspace text')
+(owned/'escape').symlink_to(outside,target_is_directory=True)
+status,body=request('/api/files/preview?path=allowed.txt',headers=h)
+assert status==200 and json.loads(body)['text']=='Authorized workspace text',(status,body)
+image_bytes=b'\x89PNG\r\n\x1a\n' + b'authorized-image-test'
+(owned/'allowed.png').write_bytes(image_bytes)
+status,body=request('/api/files/raw?path=allowed.png',headers=h)
+assert status==200 and body==image_bytes,(status,body)
+for route in ('/api/files/preview','/api/files/raw','/api/files/path','/api/workspace/file'):
+    status,body=request(route+'?path=escape%2Fsecret.txt',headers=h)
+    assert status==403 and b'HOST-ONLY' not in body,(route,status,body)
+escape.unlink();(owned/'escape').unlink()
+print('PASS: authenticated legacy browse/inspect/import/scan/file routes refuse system roots, encoding, traversal, duplicate parameters and symlink escape; granted model and workspace files remain readable')
+
 fh={**gateway,'Referer':'http://nas.test:5666/app/stratanas/','X-Strata-Files':'1'}
 assert request('/native/files')[0]==403
 roots=json.loads(request('/native/files',headers=fh)[1])

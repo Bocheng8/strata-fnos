@@ -12,10 +12,10 @@ def prepare():
     for path in ('cmd','config','app/native','app/public','app/ui/images'):
         (pack/path).mkdir(parents=True, exist_ok=True)
     manifest = '''appname = stratanas
-version = 0.2.44
+version = 0.2.44-1
 display_name = Strata
 desc = <p>Strata 桌面版的飞牛 NAS 适配。原生运行上游官方 Strata 引擎与界面，无需 Docker，通过 NAS 桌面小窗口访问聊天、模型管理、设置和工具功能；支持 OpenAI、Responses 及 Anthropic API 输出。首次使用提供图文教程，设置中可重新查看教程。</p><p>适用于 x86_64 飞牛，模型推理需要上游支持的显卡和足够的内存。此包为第三方适配，非 Strata 官方发行。</p>
-changelog = <p>从 Strata 0.2.37 同步至 0.2.44，Control 更新至 0.1.96。纳入上游 Muse-Glimmer 1.5 30B、DeepSeek-V4.1-Flash-1214 和 Hy4.1-Flash 模型支持，修复部分分片模型下载，更新 Linux x86_64 Intel Arc 支持。0.2.44 改进 Mistral 5 Nano 的 GSQ-RCO 模型下载、短名称识别、多轮会话缓存和上下文内存错误处理。推理性能与新增模型支持需下载和安装匹配设备的官方引擎。</p><p>新增官方签名引擎在线检查、直接下载和更新，保留离线导入。模型安装可自动获取需要的官方引擎。应用本体与 Control 继续通过飞牛应用中心更新，HF 镜像仅用于模型下载。</p><p>新增 NAS 授权目录浏览器，手机端和浏览器端均可选择 NAS 模型文件、模型文件夹、工作目录和含 SKILL.md 的技能目录。修复技能添加入口仅允许本机桌面访问的问题，校验目录授权和技能中的符号链接。沿用原应用标识、设置、API 密钥和模型目录，保留此前的统一网关、图片附件和页面字号修复。</p>
+changelog = <p>修复已认证用户通过旧版目录浏览接口访问未授权 NAS 路径的问题。目录浏览、模型检查、模型导入、工作区预览和文件下载统一校验授权根目录与真实路径，拦截路径穿越、编码绕过、目录前缀伪装及越权符号链接。</p><p>目录列表仅展示已授权目录和应用工作目录；模型文件按实际打开的文件句柄再次检查，旧版保存的越权引用不再用于文件读取。新增对应回归测试并保留历史功能检查。Strata 本体为 0.2.44，Control 为 0.1.96。</p>
 platform = x86
 source = thirdparty
 maintainer = strata
@@ -48,7 +48,7 @@ ctl_stop = true
     if old_wizard.exists(): old_wizard.unlink()
     for name,data in files.items():
         (pack/name).write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
-    for name in ('config.mjs','cli.mjs','service.mjs','files.mjs','mirrors.mjs','ads.mjs','gpu.mjs','setup.sh','main.sh'):
+    for name in ('config.mjs','cli.mjs','service.mjs','path-policy.mjs','files.mjs','mirrors.mjs','ads.mjs','gpu.mjs','setup.sh','main.sh'):
         shutil.copy2(ROOT/'native'/name,pack/'app/native'/name)
     shutil.copytree(ROOT/'native/public',pack/'app/public',dirs_exist_ok=True)
     shutil.copytree(ROOT/'ui/public',pack/'app/public/fnos',dirs_exist_ok=True)

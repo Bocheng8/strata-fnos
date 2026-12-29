@@ -1,2 +1,2 @@
-0076127e2ab754bdcd61e371387bae4220a480181cf9a3c3e7686ab883d6caa7  Strata-0.2.33.fpk
-eb5ea6538be78667f7c475eeab33b5e2c1f003fda4f9cbf8ac84d39830128eef  Strata-0.2.44.fpk
+e4a2e3ef3ddfc7a5b0a4e3bb3df7dfbf0a9b7ab20f046d430870ebd444f66d36  Strata-0.2.44-1.fpk
+e4a2e3ef3ddfc7a5b0a4e3bb3df7dfbf0a9b7ab20f046d430870ebd444f66d36  ../stratanas.fpk

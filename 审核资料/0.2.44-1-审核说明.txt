@@ -1,0 +1,1 @@
+飞牛修订版 0.2.44-1，Strata 本体 0.2.44，Control 0.1.96。修复旧版目录浏览接口的授权越界，并统一限制模型检查、导入、工作区预览和文件读取路径。请授权一个模型目录后，验证 /app/stratanas/api/local-models/browse?directory=/etc、directory=/etc/ssh、directory=/、directory=/tmp 均返回 403，授权目录仍可正常浏览和选择模型。回归覆盖编码、路径穿越、相邻目录前缀、符号链接和旧版引用；覆盖升级保留设置、API 密钥及模型文件。

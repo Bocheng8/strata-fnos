@@ -112,6 +112,8 @@ def main():
     shutil.copytree(ROOT/'native/compat',output/'compat',dirs_exist_ok=True)
     from native_updates import apply_managed_updates
     apply_managed_updates(output)
+    from native_paths import apply_file_policy
+    apply_file_policy(output)
     control_host=output/'host/server/control-runtime.mjs';text=control_host.read_text()
     before='\n  return result;\n'
     assert text.count(before)==1

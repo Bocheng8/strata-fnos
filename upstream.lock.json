@@ -54,7 +54,7 @@
     "keyId": "5d1bc23abbeffd0d",
     "checked": "2026-12-12"
   },
-  "fnosVersion": "0.2.44",
+  "fnosVersion": "0.2.44-1",
   "nativeDesktop": {
     "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.44/Strata-0.2.44-linux-x86_64.AppImage",
     "sha256": "87c56010bf17f19ddc640a88af9eb75cffd1fa06a6dbafb40c113af5d8aaf47b"
