@@ -140,7 +140,12 @@ assert status==403 and b'HOST-ONLY' not in body
 assert all(entry['name']!='escape' for entry in json.loads(request(legacy+'?directory='+quote(str(BASE/'models'),safe=''),headers=h)[1])['entries'])
 owned=BASE/'data/workspace';(owned/'allowed.txt').write_text('Authorized workspace text')
 (owned/'escape').symlink_to(outside,target_is_directory=True)
-assert request('/api/files/raw?path=allowed.txt',headers=h)[1]==b'Authorized workspace text'
+status,body=request('/api/files/preview?path=allowed.txt',headers=h)
+assert status==200 and json.loads(body)['text']=='Authorized workspace text',(status,body)
+image_bytes=b'\x89PNG\r\n\x1a\n' + b'authorized-image-test'
+(owned/'allowed.png').write_bytes(image_bytes)
+status,body=request('/api/files/raw?path=allowed.png',headers=h)
+assert status==200 and body==image_bytes,(status,body)
 for route in ('/api/files/preview','/api/files/raw','/api/files/path','/api/workspace/file'):
     status,body=request(route+'?path=escape%2Fsecret.txt',headers=h)
     assert status==403 and b'HOST-ONLY' not in body,(route,status,body)
