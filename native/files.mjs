@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {allowedModelPath} from './config.mjs';
+import {openAuthorizedFile} from './path-policy.mjs';
 
 export function fileRoots(config) {
-  return [...new Set([...config.roots, config.data])];
+  return [...new Set([...config.roots, path.join(config.data,'workspace')])];
 }
 
 export function browseFiles(config, directory = '') {
@@ -12,21 +13,29 @@ export function browseFiles(config, directory = '') {
   if (!allowedModelPath(directory, roots)) throw Error('请先在飞牛应用中心的 Strata 设置中授权该文件夹。');
   const current = fs.realpathSync(directory);
   if (!fs.statSync(current).isDirectory()) throw Error('请选择一个文件夹。');
-  const entries = fs.readdirSync(current, {withFileTypes: true}).filter(entry => !entry.name.startsWith('.')).flatMap(entry => {
-    const target = path.join(current, entry.name);
-    if (!allowedModelPath(target, roots)) return [];
-    try {
-      const directory = fs.statSync(target).isDirectory();
-      return directory || /\.(gguf|strata)$/i.test(entry.name) ? [{name: entry.name, path: target, directory}] : [];
-    } catch { return []; }
-  }).sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name, 'zh-CN'));
+  const fd = process.platform === 'linux' ? openAuthorizedFile(current,{roots}) : null;
+  let entries;
+  try {
+    entries = fs.readdirSync(fd === null ? current : '/proc/self/fd/'+fd, {withFileTypes:true}).filter(entry => !entry.name.startsWith('.')).flatMap(entry => {
+      const target = path.join(current,entry.name);
+      if (!allowedModelPath(target,roots)) return [];
+      let child;
+      try {
+        child = process.platform === 'linux' ? openAuthorizedFile(target,{roots}) : null;
+        const info = child === null ? fs.statSync(target) : fs.fstatSync(child);
+        const directory = info.isDirectory();
+        return directory || /\.(gguf|strata)$/i.test(entry.name) ? [{name:entry.name,path:target,directory,bytes:directory?undefined:info.size}] : [];
+      } catch { return []; }
+      finally { if (child !== null && child !== undefined) fs.closeSync(child); }
+    }).sort((a,b) => Number(b.directory)-Number(a.directory) || a.name.localeCompare(b.name,'zh-CN'));
+  } finally { if (fd !== null) fs.closeSync(fd); }
   const up = path.dirname(current);
   return {path: current, parent: up !== current && allowedModelPath(up, roots) ? up : '', entries};
 }
 
 // Skill imports copy an entire tree. Reject links escaping the granted folders
 // before the upstream importer sees them, including links nested several levels deep.
-export function validateSkillFolder(config, directory) {
+export function validateReadTree(config, directory) {
   const roots = fileRoots(config);
   const pending = [directory], seen = new Set();
   while (pending.length) {
@@ -39,3 +48,5 @@ export function validateSkillFolder(config, directory) {
     if (fs.statSync(actual).isDirectory()) for (const name of fs.readdirSync(actual)) pending.push(path.join(actual, name));
   }
 }
+
+export const validateSkillFolder = validateReadTree;

@@ -2,7 +2,7 @@ name: Native fnOS build and verification
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, build/fnos-0.2.44-path-policy]
     paths: ['upstream.lock.json', 'native/**', 'ui/**', 'scripts/**', 'tests/native*', '.github/workflows/native.yml']
 permissions:
   contents: read
@@ -27,7 +27,9 @@ jobs:
       - name: Prepare native package
         run: python3 scripts/build_fpk.py
       - name: Verify historical engine and filesystem regressions
-        run: node tests/native_regressions.mjs
+        run: |
+          node tests/native_regressions.mjs
+          node tests/native_path_policy.mjs
       - name: Verify private GNU ABI with actual Intel engine
         run: |
           export PYTHONPATH="$PWD/.native-build/runtime/compat:$PWD/.native-build/runtime/control"

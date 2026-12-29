@@ -9,7 +9,8 @@ import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {PREFIX,allowedModelPath} from './config.mjs';
 import {gpuEnvironment} from './gpu.mjs';
-import {browseFiles,fileRoots,validateSkillFolder} from './files.mjs';
+import {browseFiles,fileRoots,validateSkillFolder,validateReadTree} from './files.mjs';
+import {assertAuthorizedPath,validatePathParameters} from './path-policy.mjs';
 
 const file=process.argv[2];
 let config=JSON.parse(fs.readFileSync(file,'utf8')), child=null, hostPort=null, permission={}, stopping=false, generation=0;
@@ -63,7 +64,7 @@ async function reload(){
   const port=await freePort();const apiPort=await freePort(config.apiPort);
   if(thisGeneration!==generation||stopping)return;
   const env={...process.env,...gpuEnvironment(runtime),HOME:home,XDG_DATA_HOME:path.join(home,'.local/share'),XDG_CONFIG_HOME:path.join(home,'.config'),XDG_STATE_HOME:path.join(home,'.local/state'),
-    STRATA_HOME:state,STRATA_MODELS_DIR:config.modelRoot,STRATA_WORKSPACE:path.join(data,'workspace'),STRATA_COMPONENTS_DIR:path.join(home,'.local/share/strata/components'),
+    STRATA_HOME:state,STRATA_MODELS_DIR:config.modelRoot,STRATA_WORKSPACE:path.join(data,'workspace'),STRATA_FNOS_FILE_ROOTS:JSON.stringify(fileRoots(config)),STRATA_FNOS_CONTROL_STATE:path.join(state,'Strata-data'),STRATA_COMPONENTS_DIR:path.join(home,'.local/share/strata/components'),
     STRATA_CONTROL_DIR:path.join(runtime,'control'),STRATA_HARNESS_DIR:path.join(runtime,'harness'),STRATA_PACKAGED:'1',STRATA_REAL_ENGINE:'1',STRATA_NO_ACQUIRE:'1',
     STRATA_FNOS_COMPAT:path.join(runtime,'compat'),
     STRATA_PORT:String(port),STRATA_BIND:'127.0.0.1',STRATA_SHARE_PORT:String(apiPort),STRATA_UI_MODE:'browser',STRATA_APP_VERSION:JSON.parse(fs.readFileSync(path.join(runtime,'native-runtime-manifest.json'),'utf8')).upstream,STRATA_EXIT_WITH_PARENT:'1',
@@ -140,25 +141,34 @@ const server=http.createServer(async(req,res)=>{
   if(sub==='/fnos-sdk.js')return staticFile(res,path.join(config.app,'public'),'fnos-sdk.js');
   if(!permission.authorized||!hostPort){return staticFile(res,path.join(config.app,'public'),'index.html');}
   const upstreamPath=req.url.slice(PREFIX.length)||'/';
+  if(sub.startsWith('/api/')){
+    try{
+      for(const [key,value] of new URL(req.url,'http://localhost').searchParams)validatePathParameters({[key]:value},{roots:fileRoots(config),relative:sub.startsWith('/api/files/')||sub==='/api/workspace/file'||sub==='/api/timeskip/file'});
+    }catch(error){return json(res,403,{error:error.message});}
+  }
+  if(sub==='/api/local-models/browse'&&(req.method==='GET'||req.method==='HEAD')){
+    try{
+      const requested=new URL(req.url,'http://localhost').searchParams.get('directory')||config.modelRoot;
+      const listing=browseFiles(config,assertAuthorizedPath(requested,{roots:config.roots}));
+      const entries=listing.entries.filter(entry=>allowedModelPath(entry.path,config.roots)).map(entry=>({name:entry.name,path:entry.path,kind:entry.directory?'folder':'model',...(entry.directory?{}:{bytes:entry.bytes})}));
+      const parent=listing.parent&&allowedModelPath(listing.parent,config.roots)?listing.parent:null;
+      return json(res,200,{directory:listing.path,parent,entries,shortcuts:config.roots.filter(root=>allowedModelPath(root,config.roots)).map(root=>({name:path.basename(root),path:root})),truncated:false});
+    }catch(error){return json(res,403,{error:error.message});}
+  }
   // Only model-directory changes are restricted here; original host retains its launch-token/CSRF checks.
-  const modelRoutes=new Set(['/api/skills/add','/api/workspaces/pick','/api/local-models/inspect','/api/storage/models-directory','/api/native/directory','/api/native/models-folder/plan','/api/native/models-folder/start','/api/native/local/preview','/api/native/files/scan','/api/native/files/verify','/api/native/downloads','/api/native/operations','/api/native/plan','/api/native/reset-plan']);
-  if(modelRoutes.has(sub)&&req.method==='POST'){
+  const pathRoute=/^\/api\/(?:native(?:\/|$)|local-models(?:\/|$)|storage\/|workspaces(?:\/|$)|workspace-search$|files\/|chat\/(?:folder|attachments)$|runtime(?:\/|$)|engine(?:\/|$)|artifacts\/open$|timeskip(?:\/|$)|tasks(?:\/|$)|skills\/add$)/.test(sub);
+  if(pathRoute&&['POST','PATCH','PUT'].includes(req.method)&&sub!=='/api/engine/from-file'){
     const blocks=[];let length=0;for await(const b of req){length+=b.length;if(length>65536)return json(res,413,{error:'Request too large'});blocks.push(b);}
     const bytes=Buffer.concat(blocks);let payload;try{payload=JSON.parse(bytes);}catch{return json(res,400,{error:'Invalid JSON'});}
-    const candidates=[];
-    const roots=['/api/skills/add','/api/workspaces/pick'].includes(sub)?fileRoots(config):config.roots;
-    for(const object of [payload,payload.args])if(object&&typeof object==='object'){
-      for(const key of ['path','directory','dest','data_dir','gguf_dir'])if(typeof object[key]==='string'&&object[key])candidates.push(object[key]);
-      if(Array.isArray(object.gguf_files))candidates.push(...object.gguf_files.filter(p=>typeof p==='string'&&path.isAbsolute(p)));
-    }
-    for(const candidate of candidates){
-      // Original Control uses an app-owned data root whose models link points
-      // into the authorized library. Permit that alias, without broadening access.
-      const alias=path.join(config.data,'state/Strata-data');
-      const allowed=allowedModelPath(candidate,roots)||(path.resolve(candidate)===alias&&allowedModelPath(path.join(alias,'models'),config.roots));
-      if(!allowed)return json(res,403,{error:'请先在飞牛应用设置中授权该模型目录。'});
-    }
+    const roots=fileRoots(config),alias=path.join(config.data,'state/Strata-data');
+    if(sub.startsWith('/api/native/')&&allowedModelPath(path.join(alias,'models'),config.roots))roots.push(alias);
+    try{validatePathParameters(payload,{roots,relative:sub.startsWith('/api/files/')||sub==='/api/chat/attachments'});}
+    catch(error){return json(res,403,{error:error.message});}
     if(sub==='/api/skills/add'&&payload.path){try{validateSkillFolder(config,payload.path);}catch(e){return json(res,400,{error:e.message});}}
+    if(['/api/native/local/preview','/api/native/files/scan','/api/native/files/verify','/api/local-models/inspect','/api/local-models'].includes(sub)&&payload.path){
+      try{validateReadTree(config,payload.path);}catch(error){return json(res,403,{error:error.message});}
+    }
+    if(sub==='/api/native/operations'&&payload.args?.gguf_dir){try{validateReadTree(config,payload.args.gguf_dir);}catch(error){return json(res,403,{error:error.message});}}
     const r=http.request({host:'127.0.0.1',port:hostPort,path:upstreamPath,method:req.method,headers:upstreamHeaders(req)},response=>{res.writeHead(response.statusCode,response.headers);response.pipe(res);});
     r.on('error',()=>json(res,503,{error:'Strata is starting; refresh shortly'}));r.end(bytes);return;
   }
